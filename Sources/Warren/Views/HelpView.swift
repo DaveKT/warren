@@ -133,6 +133,14 @@ struct HelpView: View {
                     """)
                 }
 
+                section("Light and dark mode") {
+                    Text("""
+                    Warren follows your Mac's light or dark setting by default. \
+                    To keep it in one mode, choose Light or Dark in Settings \
+                    (⌘,) → Appearance; Auto goes back to following your Mac.
+                    """)
+                }
+
                 section("Accent colors") {
                     Text("""
                     Warren is monochrome by default. In Settings (⌘,) → \

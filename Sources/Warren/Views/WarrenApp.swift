@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct WarrenApp: App {
+    @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
     @StateObject private var bookmarks = BookmarkStore()
     @StateObject private var history = HistoryStore()
     @StateObject private var session = SessionStore()
@@ -34,6 +35,14 @@ struct WarrenApp: App {
             HelpView()
         }
         .defaultSize(width: 660, height: 580)
+    }
+}
+
+/// Applies the light/dark choice before the first window appears, so it
+/// never flashes in the other mode.
+private final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        AppearanceMode.current.apply()
     }
 }
 

@@ -30,6 +30,39 @@ enum Palette {
     }
 }
 
+/// Light or dark mode, chosen in Settings → Appearance. Auto follows macOS.
+enum AppearanceMode: String, CaseIterable, Identifiable {
+    case auto, light, dark
+
+    static let storageKey = "appearanceMode"
+
+    /// The mode chosen in Settings, for code outside SwiftUI views.
+    static var current: AppearanceMode {
+        UserDefaults.standard.string(forKey: storageKey).flatMap(AppearanceMode.init(rawValue:)) ?? .auto
+    }
+
+    var id: Self { self }
+
+    var name: String {
+        switch self {
+        case .auto: return "Auto"
+        case .light: return "Light"
+        case .dark: return "Dark"
+        }
+    }
+
+    /// Switches the whole app: every window, sheet and panel inherits its
+    /// appearance from the application. nil means follow macOS.
+    @MainActor
+    func apply() {
+        switch self {
+        case .auto: NSApplication.shared.appearance = nil
+        case .light: NSApplication.shared.appearance = NSAppearance(named: .aqua)
+        case .dark: NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
+        }
+    }
+}
+
 /// Accent themes, chosen in Settings → Appearance. Monochrome keeps
 /// Warren's standard look; the Gopher themes recolor, sparingly, the menu
 /// links (and a hovered link's icon) and the active tab's fill. Link colors

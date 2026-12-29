@@ -117,7 +117,8 @@ struct HelpView: View {
                     book icon, and the home page. “Manage Bookmarks…” lets you \
                     create folders, rename, and remove entries. Drag entries \
                     there to put them in any order, or onto a folder to move \
-                    them into it.
+                    them into it. ⌘Z undoes any change to your bookmarks, \
+                    including removing one.
                     """)
                 }
 
@@ -188,7 +189,7 @@ struct HelpView: View {
                                 ("⌘N", "New window"),
                                 ("⌘T", "New tab"),
                                 ("⌘W", "Close tab or image"),
-                                ("⌘Z", "Undo close tab"),
+                                ("⌘Z", "Undo close tab or bookmark change"),
                                 ("⇧⌘T", "Reopen closed tab"),
                                 ("⌃⇥", "Next tab"),
                                 ("⌃⇧⇥", "Previous tab"),

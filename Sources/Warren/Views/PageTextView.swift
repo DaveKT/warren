@@ -133,7 +133,7 @@ struct PageTextView: NSViewRepresentable {
         func tearDown() {
             if let scrollObserver { NotificationCenter.default.removeObserver(scrollObserver) }
             scrollObserver = nil
-            if textView?.hoveredLine != nil { store?.linkHoverStatus = nil }
+            if textView?.hasReportedHover == true { store?.linkHoverStatus = nil }
         }
 
         /// An image lightbox is showing over the page.
@@ -176,10 +176,8 @@ struct PageTextView: NSViewRepresentable {
             textView.configureGutter(document: document, textSize: textSize,
                                      symbols: Self.gutterSymbols(for: document))
 
-            if contentChanged {
-                textView.clearHover()
-                restoreScrollPosition()
-            }
+            textView.resetHover()
+            if contentChanged { restoreScrollPosition() }
         }
 
         private static func render(_ document: PageDocument, textSize: Double) -> NSAttributedString {
@@ -361,7 +359,10 @@ struct PageTextView: NSViewRepresentable {
             scrollObserver = NotificationCenter.default.addObserver(
                 forName: NSView.boundsDidChangeNotification, object: clip, queue: .main
             ) { [weak self] _ in
-                MainActor.assumeIsolated { self?.recordScrollPosition() }
+                MainActor.assumeIsolated {
+                    self?.recordScrollPosition()
+                    self?.textView?.scheduleHoverCheck()
+                }
             }
         }
 
@@ -428,6 +429,9 @@ final class PageNSTextView: NSTextView {
     var onAppearanceChange: (() -> Void)?
     var menuForLine: ((Int) -> NSMenu?)?
     private(set) var hoveredLine: Int?
+    /// The last hover reported was a link, so its label is showing.
+    private(set) var hasReportedHover = false
+    private var isHoverCheckScheduled = false
     /// The icon color of the link under the pointer.
     var hoverColor: NSColor = .controlAccentColor {
         didSet {
@@ -598,15 +602,44 @@ final class PageNSTextView: NSTextView {
             layoutManager?.removeTemporaryAttribute(.underlineStyle, forCharacterRange: document.range(ofLine: old))
         }
         hoveredLine = nil
+        hasReportedHover = false
         needsDisplay = true
     }
 
-    func clearHover() {
+    /// The text was replaced, taking the underline with it: forgets the old
+    /// line, then looks for a link under the pointer in the new text.
+    func resetHover() {
         hoveredLine = nil
+        scheduleHoverCheck()
+    }
+
+    /// Finds the link under a pointer that hasn't moved itself, after the
+    /// page scrolled or changed beneath it: AppKit only sends mouse-moved
+    /// events when the pointer moves. Waits for the current view update to
+    /// finish, and runs once however many scroll steps came before it.
+    func scheduleHoverCheck() {
+        guard !isHoverCheckScheduled else { return }
+        isHoverCheckScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.isHoverCheckScheduled = false
+            self.checkHover()
+        }
+    }
+
+    private func checkHover() {
+        // While a button is down (selecting text, dragging the scroller)
+        // the pointer isn't hovering; the next movement catches up.
+        guard let window, !isCovered, NSEvent.pressedMouseButtons == 0 else { return }
+        let point = convert(window.mouseLocationOutsideOfEventStream, from: nil)
+        // The tracking area only covers the visible page of the key window.
+        let isInside = window.isKeyWindow && visibleRect.contains(point)
+        setHoveredLine(isInside ? linkLine(at: point) : nil)
     }
 
     private func setHoveredLine(_ line: Int?) {
-        guard line != hoveredLine else { return }
+        // A line forgotten by resetHover may still have its label showing.
+        guard line != hoveredLine || (line == nil && hasReportedHover) else { return }
         if let old = hoveredLine, let document {
             layoutManager?.removeTemporaryAttribute(.underlineStyle, forCharacterRange: document.range(ofLine: old))
         }
@@ -615,6 +648,7 @@ final class PageNSTextView: NSTextView {
                                                  forCharacterRange: document.range(ofLine: line))
         }
         hoveredLine = line
+        hasReportedHover = line != nil
         needsDisplay = true
         onHoverLine?(line)
     }

@@ -10,13 +10,6 @@ enum Palette {
     /// Gopher Moss olive #89865b.
     static let mossOlive = NSColor(srgbRed: 0x89 / 255, green: 0x86 / 255, blue: 0x5B / 255, alpha: 1)
 
-    /// A subtle moss fill for the active tab. Dark mode needs a little more
-    /// of it to read against the darker background.
-    static let mossWashColor = NSColor(name: nil) { appearance in
-        moss.withAlphaComponent(isDark(appearance) ? 0.32 : 0.22)
-    }
-    static let mossWash = Color(nsColor: mossWashColor)
-
     /// Find matches other than the current one. Light mode keeps the subtle
     /// moss wash over the page's own text colors. In dark mode that wash
     /// stood out from the page at only 1.6:1, so it's solid moss olive with
@@ -86,13 +79,22 @@ enum Theme: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The active tab's subtle fill.
-    var tabWash: Color {
+    /// The active tab's fill: the end-of-history backdrop's hue, stronger
+    /// where the backdrop's own tint would be hard to spot. Strengths are set
+    /// per theme so the tab stands out about equally from a plain tab bar,
+    /// 1.25:1 in light mode and 1.7:1 in dark. Moss in light mode stays at
+    /// 1.11:1: its pale yellow would have to be glaring to match.
+    var tabFill: Color {
+        let light: CGFloat, dark: CGFloat
         switch self {
-        case .monochrome, .moss: return Palette.mossWash
-        case .sunset: return Color(nsColor: Self.wash(0xF17C37))
-        case .roots: return Color(nsColor: Self.wash(0xB8893D))
+        case .monochrome, .roots: (light, dark) = (0.19, 0.42)
+        case .moss: (light, dark) = (0.36, 0.16)
+        case .sunset: (light, dark) = (0.46, 0.19)
         }
+        return Color(nsColor: NSColor(name: nil) {
+            let isDark = Palette.isDark($0)
+            return PickaxeBackdrop.tint(for: self, dark: isDark, strength: isDark ? dark : light)
+        })
     }
 
     static func rgb(_ hex: Int) -> NSColor {
@@ -103,10 +105,5 @@ enum Theme: String, CaseIterable, Identifiable {
 
     private static func adaptive(light: Int, dark: Int) -> NSColor {
         NSColor(name: nil) { Palette.isDark($0) ? rgb(dark) : rgb(light) }
-    }
-
-    /// Same strengths as the Moss active-tab fill.
-    private static func wash(_ hex: Int) -> NSColor {
-        NSColor(name: nil) { rgb(hex).withAlphaComponent(Palette.isDark($0) ? 0.32 : 0.22) }
     }
 }

@@ -47,8 +47,9 @@ directly — no Gatekeeper workarounds needed.
   the page follows your fingers over a picture of the page it's going to,
   then finishes or springs back. Pages that scroll sideways scroll to
   their edge first. With nowhere further to go, the page stretches over a
-  field of pickaxes in the accent color. Follows System Settings →
-  Trackpad → More Gestures → Swipe between pages
+  field of pickaxe silhouettes, black in light mode and white in dark, on
+  a tint of the accent color. Follows System Settings → Trackpad → More
+  Gestures → Swipe between pages
 - **Image lightbox** — clicking an image link on a page opens the image
   over the page, which dims beneath it, instead of leaving the page. Each
   tab keeps its own image as you switch tabs, and the rest of the window

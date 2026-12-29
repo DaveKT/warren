@@ -115,7 +115,9 @@ struct HelpView: View {
                     page, choosing a title and a folder. Folders nest, and \
                     everything is reachable from the Bookmarks menu, the toolbar \
                     book icon, and the home page. “Manage Bookmarks…” lets you \
-                    create folders, rename, move, and remove entries.
+                    create folders, rename, and remove entries. Drag entries \
+                    there to put them in any order, or onto a folder to move \
+                    them into it.
                     """)
                 }
 

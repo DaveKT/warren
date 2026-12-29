@@ -58,7 +58,8 @@ directly — no Gatekeeper workarounds needed.
   play in both
 - **Bookmarks** — ⌘D opens an add sheet with title and folder choice;
   nestable folders appear as submenus in the toolbar and menu bar and as
-  an outline in the manager (new folder, rename, move, multi-remove).
+  an outline in the manager (new folder, rename, move, multi-remove),
+  where dragging puts them in any order and into or between folders.
   Persisted as versioned JSON in
   `~/Library/Application Support/Warren/bookmarks.json` (v1 flat lists
   migrate automatically)

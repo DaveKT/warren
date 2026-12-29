@@ -322,7 +322,7 @@ struct PageTextView: NSViewRepresentable {
                     NSPasteboard.general.setString(address.urlString, forType: .string)
                 })
                 menu.addItem(ClosureMenuItem("Download Linked File…") { [weak self] in
-                    self?.store?.download(address, suggestedName: item.display)
+                    self?.store?.download(address, title: item.display)
                 })
             }
             return menu.items.isEmpty ? nil : menu

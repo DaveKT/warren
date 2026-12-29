@@ -33,6 +33,7 @@ enum PageExporter {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [format.contentType]
         panel.canCreateDirectories = true
+        panel.isExtensionHidden = false // show the whole file name
         panel.nameFieldStringValue = suggestedName(for: tab, format: format)
         guard panel.runModal() == .OK, let url = panel.url else { return }
         try? rendered.data(using: .utf8)?.write(to: url, options: .atomic)
@@ -252,7 +253,8 @@ enum PageExporter {
     }
 
     private static func suggestedName(for tab: BrowserTab, format: ExportFormat) -> String {
-        var base = tab.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        var base = tab.currentAddress?.pageName(title: tab.title)
+            ?? tab.title.trimmingCharacters(in: .whitespacesAndNewlines)
         if base.isEmpty { base = "gopher-page" }
         base = base.replacingOccurrences(of: "/", with: "-")
             .replacingOccurrences(of: ":", with: "-")

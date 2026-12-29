@@ -305,9 +305,9 @@ final class BrowserStore: ObservableObject {
         case .search, .csoServer:
             searchPrompt = SearchPrompt(address: address, itemTitle: item.display)
         case .some(let t) where t.isBinaryDownload:
-            download(address, suggestedName: item.display)
+            download(address, title: item.display)
         case .none:
-            download(address, suggestedName: item.display) // unknown type: save raw
+            download(address, title: item.display) // unknown type: save raw
         case .some(let t) where t.isImage && !inNewTab && selectedTab != nil:
             showImage(address, title: item.display)
         default:
@@ -324,7 +324,7 @@ final class BrowserStore: ObservableObject {
                 return
             }
             if type.isBinaryDownload {
-                download(address, suggestedName: title ?? lastPathComponent(of: address))
+                download(address, title: title)
                 return
             }
             if type == .telnet || type == .tn3270 {
@@ -561,11 +561,6 @@ final class BrowserStore: ObservableObject {
         return address.host
     }
 
-    private func lastPathComponent(of address: GopherAddress) -> String {
-        address.selector.split(separator: "/", omittingEmptySubsequences: true)
-            .last.map(String.init) ?? "download"
-    }
-
     // MARK: - Special item types
 
     private func openTelnet(_ address: GopherAddress) {
@@ -589,14 +584,18 @@ final class BrowserStore: ObservableObject {
 
     // MARK: - Downloads
 
-    func download(_ address: GopherAddress, suggestedName: String) {
+    /// Asks where to save an item, then fetches it. `title` is its menu
+    /// text, if it came from a menu.
+    func download(_ address: GopherAddress, title: String?) {
+        let name = sanitizeFilename(address.fileName(title: title))
         let panel = NSSavePanel()
         panel.title = "Download from \(address.host)"
-        panel.nameFieldStringValue = sanitizeFilename(suggestedName)
+        panel.isExtensionHidden = false // show the whole file name
+        panel.nameFieldStringValue = name
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return }
 
-        statusMessage = "Downloading \(suggestedName)…"
+        statusMessage = "Downloading \(name)…"
         Task {
             do {
                 let data = try await GopherClient.fetch(address)

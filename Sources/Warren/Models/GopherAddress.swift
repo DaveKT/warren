@@ -27,6 +27,62 @@ struct GopherAddress: Hashable {
     /// Human-friendly display string for the address bar.
     var displayString: String { urlString }
 
+    /// The name to save this item under: the file name at the end of the
+    /// selector, since a menu line's text often has more in it, such as the
+    /// file's date and size. When the selector doesn't end in a file name
+    /// ("/get?id=12"), the menu text is the better name.
+    func fileName(title: String?) -> String {
+        let last = lastComponent
+        let title = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if title.isEmpty { return last.isEmpty ? "download" : last }
+        guard !last.isEmpty else { return title }
+        // A file without an extension still counts if the line starts with it.
+        return Self.title(title, startsWith: last) || Self.hasFileExtension(last) ? last : title
+    }
+
+    /// The name, without an extension, to save this page's text under: its
+    /// title, or just the file name when the title is one with more after
+    /// it, such as the date and size.
+    func pageName(title: String) -> String {
+        let last = lastComponent
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !last.isEmpty, Self.title(title, startsWith: last) else { return title }
+        // The saved file gets its own .txt or .md. Others, like the .c of a
+        // source file, say something about the page, so they stay.
+        for ext in [".txt", ".text", ".md", ".markdown"]
+        where last.lowercased().hasSuffix(ext) && last.count > ext.count {
+            return String(last.dropLast(ext.count))
+        }
+        return last
+    }
+
+    /// The end of the selector: a file's or folder's own name.
+    private var lastComponent: String {
+        selector.split(whereSeparator: { $0 == "/" || $0 == "\\" }).last
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
+    }
+
+    /// The title is the name, alone or with a listing's other columns after
+    /// it. A single space only counts after a name with an extension: "About
+    /// this server" isn't a file called "About".
+    private static func title(_ title: String, startsWith name: String) -> Bool {
+        guard title.hasPrefix(name) else { return false }
+        var rest = title.dropFirst(name.count)
+        if rest.first == "/" { rest = rest.dropFirst() } // after a folder's name
+        guard let next = rest.first else { return true }
+        return next.isWhitespace
+            && (hasFileExtension(name) || next == "\t" || rest.dropFirst().first?.isWhitespace == true)
+    }
+
+    /// Ends in something like ".pdf" or ".7z", but not a version (".2") or
+    /// a query ("get.cgi?file=a.pdf").
+    private static func hasFileExtension(_ name: String) -> Bool {
+        guard !name.contains("?"), let dot = name.lastIndex(of: "."), dot != name.startIndex else { return false }
+        let ext = name[name.index(after: dot)...]
+        return (1...8).contains(ext.count) && ext.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) }
+            && ext.contains(where: \.isLetter)
+    }
+
     private static func encodeSelector(_ s: String) -> String {
         var allowed = CharacterSet.urlPathAllowed
         allowed.remove(charactersIn: "%\t?#")

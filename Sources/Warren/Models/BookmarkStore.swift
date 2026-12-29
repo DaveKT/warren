@@ -109,18 +109,32 @@ final class BookmarkStore: ObservableObject {
         save()
     }
 
-    /// Moves a node to the end of `folderID` (nil = root). Moving a
-    /// folder into itself or a descendant is refused.
-    func move(id: UUID, to folderID: UUID?) {
-        guard id != folderID else { return }
-        if let folderID, let moving = node(withID: id), moving.isFolder,
-           firstNode(in: moving.children ?? [], where: { $0.id == folderID }) != nil {
-            return
+    /// Moves nodes together, in the order they're listed, into `folderID`
+    /// (nil = root), before the child now at `index` (nil = at the end).
+    /// Anything inside a folder that's also moving stays in that folder.
+    /// Moving a folder into itself or a descendant is refused.
+    func move(ids: Set<UUID>, to folderID: UUID?, at index: Int? = nil) {
+        let moving = topmost(ids, in: root)
+        guard !moving.isEmpty else { return }
+        if let folderID {
+            guard node(withID: folderID)?.isFolder == true,
+                  firstNode(in: moving, where: { $0.id == folderID }) == nil else { return }
         }
-        guard let node = extract(id: id, from: &root) else { return }
-        if !append(node, to: folderID) {
-            root.append(node) // destination vanished; don't lose the node
+        let siblings = folderID.map { node(withID: $0)?.children ?? [] } ?? root
+        let movingIDs = Set(moving.map(\.id))
+        // Taking the nodes out shifts later siblings up.
+        let target = min(max(index ?? siblings.count, 0), siblings.count)
+        let position = siblings[..<target].filter { !movingIDs.contains($0.id) }.count
+
+        var changed = root
+        removeAll(in: &changed) { movingIDs.contains($0.id) }
+        if let folderID {
+            update(id: folderID, in: &changed) { $0.children?.insert(contentsOf: moving, at: position) }
+        } else {
+            changed.insert(contentsOf: moving, at: position)
         }
+        guard changed != root else { return } // dropped where it already was
+        root = changed
         save()
     }
 
@@ -182,16 +196,10 @@ final class BookmarkStore: ObservableObject {
         }
     }
 
-    private func extract(id: UUID, from nodes: inout [BookmarkNode]) -> BookmarkNode? {
-        if let index = nodes.firstIndex(where: { $0.id == id }) {
-            return nodes.remove(at: index)
-        }
-        for index in nodes.indices where nodes[index].children != nil {
-            if let node = extract(id: id, from: &nodes[index].children!) {
-                return node
-            }
-        }
-        return nil
+    /// The nodes with these IDs in list order, leaving out any inside a
+    /// folder that's also included.
+    private func topmost(_ ids: Set<UUID>, in nodes: [BookmarkNode]) -> [BookmarkNode] {
+        nodes.flatMap { ids.contains($0.id) ? [$0] : topmost(ids, in: $0.children ?? []) }
     }
 
     // MARK: - Persistence

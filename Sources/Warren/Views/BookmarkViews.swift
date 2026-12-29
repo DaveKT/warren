@@ -103,10 +103,9 @@ struct BookmarkManagerView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            List(selection: $selection) {
-                OutlineGroup(bookmarks.root, children: \.children) { node in
-                    row(node).tag(node.id)
-                }
+            BookmarkOutline(nodes: bookmarks.root, selection: $selection) { ids, folderID, index in
+                bookmarks.move(ids: ids, to: folderID, at: index)
+                selection = ids
             }
             .frame(minHeight: 300)
             Divider()
@@ -142,23 +141,6 @@ struct BookmarkManagerView: View {
                 bookmarks.rename(id: node.id, to: renameText)
             }
             Button("Cancel", role: .cancel) {}
-        }
-    }
-
-    @ViewBuilder
-    private func row(_ node: BookmarkNode) -> some View {
-        HStack {
-            Image(systemName: node.isFolder ? "folder" : "bookmark")
-                .foregroundStyle(node.isFolder ? Color.accentColor : Color.secondary)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(node.title)
-                if let url = node.urlString {
-                    Text(url)
-                        .font(.system(.caption, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-            }
         }
     }
 
@@ -205,9 +187,7 @@ struct BookmarkManagerView: View {
     }
 
     private func moveSelected(to folderID: UUID?) {
-        for id in selection {
-            bookmarks.move(id: id, to: folderID)
-        }
+        bookmarks.move(ids: selection, to: folderID)
     }
 
     private func openSelected() {

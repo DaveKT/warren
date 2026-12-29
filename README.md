@@ -72,6 +72,8 @@ directly — no Gatekeeper workarounds needed.
   can do it at every launch. Saved to
   `~/Library/Application Support/Warren/session.json`; pages are fetched
   again when each tab is first shown
+- **Light and dark mode** — follows your Mac by default; Settings →
+  Appearance can keep Warren in light or dark mode instead
 - **Accent colors** — monochrome by default; Settings → Appearance offers
   Gopher Moss, Sunset, and Roots themes that color links and the active
   tab, with link colors tuned for contrast in light and dark mode

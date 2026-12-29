@@ -122,8 +122,7 @@ private struct TabButton: View {
         .frame(width: 170, height: 30)
         .background {
             if isSelected {
-                Rectangle().fill(.background)
-                theme.tabWash
+                theme.tabFill
             }
         }
         .overlay(alignment: .trailing) { Divider().frame(height: 16) }

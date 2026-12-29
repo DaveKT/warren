@@ -45,10 +45,24 @@ private struct GeneralSettings: View {
 }
 
 private struct AppearanceSettings: View {
+    @AppStorage(AppearanceMode.storageKey) private var mode = AppearanceMode.auto
     @AppStorage(Theme.storageKey) private var theme = Theme.monochrome
 
     var body: some View {
         Form {
+            Picker("Appearance:", selection: $mode) {
+                ForEach(AppearanceMode.allCases) { mode in
+                    Text(mode.name).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+            .onChange(of: mode) { mode.apply() }
+            Text("Auto follows your Mac's light or dark setting.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            Divider()
+                .padding(.vertical, 6)
             Picker("Accent colors:", selection: $theme) {
                 ForEach(Theme.allCases) { theme in
                     ThemeRow(theme: theme).tag(theme)

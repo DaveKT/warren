@@ -56,10 +56,10 @@ struct HelpView: View {
                     you're going to. Lift to finish, or swipe the other way to \
                     stay. A page that scrolls sideways scrolls to its edge \
                     first. When there's nowhere further to go, the page \
-                    stretches over a field of pickaxes in your accent color and \
-                    springs back. Swiping back over an image closes it. Swiping \
-                    follows System Settings → Trackpad → More Gestures → “Swipe \
-                    between pages”.
+                    stretches over a field of pickaxes on a tint of your accent \
+                    color and springs back. Swiping back over an image closes \
+                    it. Swiping follows System Settings → Trackpad → More \
+                    Gestures → “Swipe between pages”.
                     """)
                 }
 
@@ -130,6 +130,14 @@ struct HelpView: View {
                     the windows and tabs that were open when Warren last quit, \
                     each with its Back and Forward history. To do this every \
                     time Warren opens, turn it on in Settings (⌘,) → General.
+                    """)
+                }
+
+                section("Light and dark mode") {
+                    Text("""
+                    Warren follows your Mac's light or dark setting by default. \
+                    To keep it in one mode, choose Light or Dark in Settings \
+                    (⌘,) → Appearance; Auto goes back to following your Mac.
                     """)
                 }
 

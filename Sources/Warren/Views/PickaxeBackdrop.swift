@@ -1,9 +1,9 @@
 import AppKit
 
 /// The end-of-history backdrop: the Home page's ⛏️ in staggered rows,
-/// tinted to the accent theme, on a pale tint of the theme's color. It
-/// shows under the page when a swipe has nowhere further to go
-/// (issue #7).
+/// as black silhouettes on a pale tint of the theme's color, or white ones
+/// on a deep tint in dark mode. It shows under the page when a swipe has
+/// nowhere further to go (issue #7).
 enum PickaxeBackdrop {
     /// Points between pickaxes, across and down; alternate rows shift by
     /// half of this.
@@ -15,20 +15,25 @@ enum PickaxeBackdrop {
         var background: NSColor
     }
 
-    /// Full-strength pickaxes on a pale tint (light mode) or a deep tint
-    /// (dark mode) of the theme's color. Monochrome uses the app icon's red.
+    /// Black pickaxes on a pale tint (light mode) or white ones on a deep
+    /// tint (dark mode) of the theme's color.
     static func colors(for theme: Theme, dark: Bool) -> Colors {
-        let pickaxe: Int, background: Int
+        Colors(pickaxe: dark ? .white : .black,
+               background: tint(for: theme, dark: dark, strength: dark ? 0.14 : 0.18))
+    }
+
+    /// The theme's color mixed into white (light mode) or near-black (dark
+    /// mode); `strength` is the color's share, from 0 to 1. Monochrome uses
+    /// the app icon's red.
+    static func tint(for theme: Theme, dark: Bool, strength: CGFloat) -> NSColor {
+        let base: NSColor
         switch theme {
-        case .monochrome, .roots: (pickaxe, background) = (0xBB525B, 0xBB525B)
-        case .moss: (pickaxe, background) = (0xCED552, 0xE9E275)
-        case .sunset: (pickaxe, background) = (0xF26D50, 0xF2C43D)
+        case .monochrome, .roots: base = Theme.rgb(0xBB525B)
+        case .moss: base = Theme.rgb(0xE9E275)
+        case .sunset: base = Theme.rgb(0x3E9CBF)
         }
-        let base = Theme.rgb(background)
-        let tint = dark
-            ? base.blended(withFraction: 0.86, of: NSColor(srgbRed: 0.11, green: 0.11, blue: 0.11, alpha: 1))
-            : base.blended(withFraction: 0.82, of: .white)
-        return Colors(pickaxe: Theme.rgb(pickaxe), background: tint ?? base)
+        let ground = dark ? NSColor(srgbRed: 0.11, green: 0.11, blue: 0.11, alpha: 1) : .white
+        return base.blended(withFraction: 1 - strength, of: ground) ?? base
     }
 
     private struct Key: Hashable {
@@ -53,7 +58,7 @@ enum PickaxeBackdrop {
     private static func draw(_ key: Key) -> CGImage? {
         let colors = colors(for: key.theme, dark: key.dark)
         guard key.width > 0, key.height > 0,
-              let pickaxe = tintedPickaxe(color: colors.pickaxe, lift: key.dark ? 0.6 : 0.4, scale: key.scale),
+              let pickaxe = silhouette(color: colors.pickaxe, scale: key.scale),
               let context = bitmapContext(width: key.width, height: key.height, scale: key.scale)
         else { return nil }
 
@@ -79,10 +84,8 @@ enum PickaxeBackdrop {
         return context.makeImage()
     }
 
-    /// The ⛏️ emoji in one color: its shading kept as lightness, its own
-    /// gray and brown replaced by the color. `lift` lightens the shadows
-    /// first (0 keeps them black), so the handle reads as the color too.
-    private static func tintedPickaxe(color: NSColor, lift: CGFloat, scale: CGFloat) -> CGImage? {
+    /// The ⛏️ emoji's shape, filled with one flat color.
+    private static func silhouette(color: NSColor, scale: CGFloat) -> CGImage? {
         let side = Int((pickaxeSize * 1.3).rounded(.up))
         guard let context = bitmapContext(width: side, height: side, scale: scale) else { return nil }
         let rect = CGRect(x: 0, y: 0, width: side, height: side)
@@ -94,23 +97,11 @@ enum PickaxeBackdrop {
         let textSize = text.size()
         text.draw(at: CGPoint(x: (rect.width - textSize.width) / 2, y: (rect.height - textSize.height) / 2))
         NSGraphicsContext.restoreGraphicsState()
-        guard let emoji = context.makeImage() else { return nil }
 
-        // Gray it, lighten the shadows, then color it: light parts become
-        // the full color, dark parts a deeper shade of it. Each fill also
-        // covers the empty corners, so the emoji's own shape cuts it back
-        // out at the end.
-        context.setBlendMode(.saturation)
-        context.setFillColor(CGColor(gray: 0.5, alpha: 1))
-        context.fill(rect)
-        context.setBlendMode(.screen)
-        context.setFillColor(CGColor(gray: lift, alpha: 1))
-        context.fill(rect)
-        context.setBlendMode(.multiply)
+        // Fill only where the emoji is, covering its own colors and shading.
+        context.setBlendMode(.sourceIn)
         context.setFillColor(color.cgColor)
         context.fill(rect)
-        context.setBlendMode(.destinationIn)
-        context.draw(emoji, in: rect)
         return context.makeImage()
     }
 

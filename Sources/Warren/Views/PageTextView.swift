@@ -157,8 +157,9 @@ struct PageTextView: NSViewRepresentable {
 
         // MARK: Content
 
-        /// Fills the text view when the page or text size changes; other
-        /// updates (find state, mostly) leave the text alone.
+        /// Fills the text view when the page changes, and resizes its text
+        /// in place when the text size does; other updates (find state,
+        /// mostly) leave the text alone.
         func show(_ content: TabContent, textSize: Double) {
             guard let textView, let storage = textView.textStorage else { return }
             let contentChanged = shownContent.map { !Self.isSame($0, content) } ?? true
@@ -170,14 +171,51 @@ struct PageTextView: NSViewRepresentable {
             shownTextSize = textSize
             appliedHighlightsVersion = nil
 
-            storage.setAttributedString(Self.render(document, textSize: textSize))
             let font = NSFont.monospacedSystemFont(ofSize: textSize, weight: .regular)
+            if contentChanged {
+                storage.setAttributedString(Self.render(document, textSize: textSize))
+            } else {
+                // Replacing the text would drop the selection; changing
+                // its font doesn't.
+                keepingTopLine {
+                    storage.addAttribute(.font, value: font, range: NSRange(location: 0, length: storage.length))
+                }
+            }
             textView.typingAttributes = [.font: font, .foregroundColor: NSColor.textColor]
             textView.configureGutter(document: document, textSize: textSize,
                                      symbols: Self.gutterSymbols(for: document))
 
-            textView.resetHover()
-            if contentChanged { restoreScrollPosition() }
+            if contentChanged {
+                textView.resetHover()
+                restoreScrollPosition()
+            } else {
+                textView.scheduleHoverCheck()
+            }
+        }
+
+        /// Runs a change that moves the text, then scrolls so the line at
+        /// the top of the window is still there.
+        private func keepingTopLine(_ change: () -> Void) {
+            guard let textView, let clip = scrollView?.contentView, let layoutManager = textView.layoutManager,
+                  let container = textView.textContainer, layoutManager.numberOfGlyphs > 0,
+                  clip.bounds.minY > textView.textContainerOrigin.y else { return change() }
+            let origin = textView.textContainerOrigin
+            let top = NSPoint(x: container.lineFragmentPadding, y: clip.bounds.minY - origin.y)
+            let glyph = layoutManager.glyphIndex(for: top, in: container)
+            let character = layoutManager.characterIndexForGlyph(at: glyph)
+            let before = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+            // How far into the line the window's top edge falls.
+            let fraction = before.height > 0 ? (top.y - before.minY) / before.height : 0
+
+            change()
+
+            layoutManager.ensureLayout(for: container)
+            let after = layoutManager.lineFragmentRect(
+                forGlyphAt: layoutManager.glyphIndexForCharacter(at: character), effectiveRange: nil)
+            var bounds = clip.bounds
+            bounds.origin.y = origin.y + after.minY + fraction * after.height
+            clip.scroll(to: clip.constrainBoundsRect(bounds).origin)
+            scrollView?.reflectScrolledClipView(clip)
         }
 
         private static func render(_ document: PageDocument, textSize: Double) -> NSAttributedString {

@@ -60,6 +60,7 @@ directly — no Gatekeeper workarounds needed.
   nestable folders appear as submenus in the toolbar and menu bar and as
   an outline in the manager (new folder, rename, move, multi-remove),
   where dragging puts them in any order and into or between folders.
+  ⌘Z undoes any change, in the manager or after closing it.
   Persisted as versioned JSON in
   `~/Library/Application Support/Warren/bookmarks.json` (v1 flat lists
   migrate automatically)

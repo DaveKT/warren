@@ -75,45 +75,46 @@ final class BookmarkStore: ObservableObject {
         return result
     }
 
-    // MARK: - Mutations
+    // MARK: - Changes
 
-    func addBookmark(title: String, address: GopherAddress, to folderID: UUID? = nil) {
+    // Each takes the undo manager of the window it's made in, for ⌘Z.
+
+    func addBookmark(title: String, address: GopherAddress, to folderID: UUID? = nil, undo: UndoManager?) {
         guard !contains(address) else { return }
-        append(.bookmark(title: title, urlString: address.urlString), to: folderID)
-        save()
+        add(.bookmark(title: title, urlString: address.urlString), to: folderID, named: "Add Bookmark", undo: undo)
     }
 
     @discardableResult
-    func addFolder(named name: String, to folderID: UUID? = nil) -> UUID {
+    func addFolder(named name: String, to folderID: UUID? = nil, undo: UndoManager?) -> UUID {
         let folder = BookmarkNode.folder(named: name)
-        append(folder, to: folderID)
-        save()
+        add(folder, to: folderID, named: "New Folder", undo: undo)
         return folder.id
     }
 
-    func remove(ids: Set<UUID>) {
-        removeAll(in: &root) { ids.contains($0.id) }
-        save()
+    private func add(_ node: BookmarkNode, to folderID: UUID?, named name: String, undo: UndoManager?) {
+        perform(.insert([Placement(node: node, folderID: folderID, index: .max)]), named: name, undo: undo)
     }
 
-    func remove(address: GopherAddress) {
+    func remove(ids: Set<UUID>, undo: UndoManager?) {
+        perform(.remove(ids), named: "Remove \(kind(of: ids))", undo: undo)
+    }
+
+    func remove(address: GopherAddress, undo: UndoManager?) {
         let url = address.urlString
-        removeAll(in: &root) { $0.urlString == url }
-        save()
+        remove(ids: Set(allNodes(in: root).filter { $0.urlString == url }.map(\.id)), undo: undo)
     }
 
-    func rename(id: UUID, to title: String) {
+    func rename(id: UUID, to title: String, undo: UndoManager?) {
         let trimmed = title.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return }
-        update(id: id, in: &root) { $0.title = trimmed }
-        save()
+        perform(.rename(id, trimmed), named: "Rename \(kind(of: [id]))", undo: undo)
     }
 
     /// Moves nodes together, in the order they're listed, into `folderID`
     /// (nil = root), before the child now at `index` (nil = at the end).
     /// Anything inside a folder that's also moving stays in that folder.
     /// Moving a folder into itself or a descendant is refused.
-    func move(ids: Set<UUID>, to folderID: UUID?, at index: Int? = nil) {
+    func move(ids: Set<UUID>, to folderID: UUID?, at index: Int? = nil, undo: UndoManager?) {
         let moving = topmost(ids, in: root)
         guard !moving.isEmpty else { return }
         if let folderID {
@@ -125,17 +126,155 @@ final class BookmarkStore: ObservableObject {
         // Taking the nodes out shifts later siblings up.
         let target = min(max(index ?? siblings.count, 0), siblings.count)
         let position = siblings[..<target].filter { !movingIDs.contains($0.id) }.count
-
-        var changed = root
-        removeAll(in: &changed) { movingIDs.contains($0.id) }
-        if let folderID {
-            update(id: folderID, in: &changed) { $0.children?.insert(contentsOf: moving, at: position) }
-        } else {
-            changed.insert(contentsOf: moving, at: position)
+        let placements = moving.enumerated().map { offset, node in
+            Placement(node: node, folderID: folderID, index: position + offset)
         }
-        guard changed != root else { return } // dropped where it already was
-        root = changed
+        perform(.arrange(placements), named: "Move \(kind(of: movingIDs))", undo: undo)
+    }
+
+    /// "Bookmark", "Folder", or "Bookmarks" for several, for undo names.
+    private func kind(of ids: Set<UUID>) -> String {
+        let nodes = topmost(ids, in: root)
+        guard nodes.count == 1 else { return "Bookmarks" }
+        return nodes[0].isFolder ? "Folder" : "Bookmark"
+    }
+
+    // MARK: - Undo
+
+    /// Where a node goes: a folder (nil = root) and a position in it.
+    private struct Placement {
+        var node: BookmarkNode
+        var folderID: UUID?
+        var index: Int
+    }
+
+    /// One change to the tree. Undo applies the opposite change, rather than
+    /// putting back an old copy of the tree, since other windows may have
+    /// changed the bookmarks since.
+    private enum Change {
+        case insert([Placement])
+        case remove(Set<UUID>)
+        case arrange([Placement])
+        case rename(UUID, String)
+    }
+
+    private struct UndoStep {
+        var change: Change
+        var name: String
+    }
+
+    /// What can be undone in each open bookmark manager, oldest first. The
+    /// manager is a sheet with an undo manager of its own, lost when it
+    /// closes, so these are handed to its browser window then.
+    private var managerSteps: [ObjectIdentifier: [UndoStep]] = [:]
+
+    func managerOpened(undo: UndoManager) {
+        managerSteps[ObjectIdentifier(undo)] = []
+    }
+
+    func managerClosed(undo: UndoManager, handingTo windowUndo: UndoManager?) {
+        let steps = managerSteps.removeValue(forKey: ObjectIdentifier(undo)) ?? []
+        undo.removeAllActions(withTarget: self)
+        guard let windowUndo else { return }
+        // One undo each, instead of all of them as this event's undo.
+        let groupsByEvent = windowUndo.groupsByEvent
+        if windowUndo.groupingLevel == 0 { windowUndo.groupsByEvent = false }
+        for step in steps {
+            windowUndo.beginUndoGrouping()
+            register(step, in: windowUndo)
+            windowUndo.endUndoGrouping()
+        }
+        windowUndo.groupsByEvent = groupsByEvent
+    }
+
+    private func perform(_ change: Change, named name: String, undo: UndoManager?) {
+        guard let opposite = apply(change) else { return }
         save()
+        // Registering the opposite while undoing makes it the redo action.
+        if let undo { register(UndoStep(change: opposite, name: name), in: undo) }
+    }
+
+    private func register(_ step: UndoStep, in undo: UndoManager) {
+        let key = ObjectIdentifier(undo)
+        if !undo.isUndoing { managerSteps[key]?.append(step) }
+        undo.registerUndo(withTarget: self) { [weak undo] store in
+            MainActor.assumeIsolated {
+                if undo?.isUndoing == true { _ = store.managerSteps[key]?.popLast() }
+                store.perform(step.change, named: step.name, undo: undo)
+            }
+        }
+        undo.setActionName(step.name)
+    }
+
+    /// Makes a change and returns its opposite, or nil if there was nothing
+    /// to do.
+    private func apply(_ change: Change) -> Change? {
+        switch change {
+        case .insert(let placements):
+            let missing = placements.filter { node(withID: $0.node.id) == nil }
+            guard !missing.isEmpty else { return nil }
+            root = inserting(missing, into: root)
+            return .remove(Set(missing.map(\.node.id)))
+
+        case .remove(let ids):
+            let removed = self.placements(of: ids)
+            guard !removed.isEmpty else { return nil }
+            removeAll(in: &root) { ids.contains($0.id) }
+            return .insert(removed)
+
+        case .arrange(let placements):
+            let current = self.placements(of: Set(placements.map(\.node.id)))
+            // As they are now: they may have been renamed since.
+            let nodes = Dictionary(uniqueKeysWithValues: current.map { ($0.node.id, $0.node) })
+            let moved = placements.compactMap { placement in
+                nodes[placement.node.id].map {
+                    Placement(node: $0, folderID: placement.folderID, index: placement.index)
+                }
+            }
+            var changed = root
+            removeAll(in: &changed) { nodes[$0.id] != nil }
+            changed = inserting(moved, into: changed)
+            guard changed != root else { return nil } // already there
+            root = changed
+            return .arrange(current)
+
+        case .rename(let id, let title):
+            guard let old = node(withID: id)?.title, old != title else { return nil }
+            update(id: id, in: &root) { $0.title = title }
+            return .rename(id, old)
+        }
+    }
+
+    /// Puts nodes in place one by one. If a folder is gone, its nodes go to
+    /// the end of the top level rather than being lost.
+    private func inserting(_ placements: [Placement], into nodes: [BookmarkNode]) -> [BookmarkNode] {
+        var nodes = nodes
+        for placement in placements {
+            if let folderID = placement.folderID {
+                if firstNode(in: nodes, where: { $0.id == folderID && $0.isFolder }) != nil {
+                    update(id: folderID, in: &nodes) { folder in
+                        folder.children!.insert(placement.node, at: min(placement.index, folder.children!.count))
+                    }
+                } else {
+                    nodes.append(placement.node)
+                }
+            } else {
+                nodes.insert(placement.node, at: min(placement.index, nodes.count))
+            }
+        }
+        return nodes
+    }
+
+    /// Where the topmost of these nodes are now, in list order.
+    private func placements(of ids: Set<UUID>) -> [Placement] {
+        func find(in nodes: [BookmarkNode], folderID: UUID?) -> [Placement] {
+            nodes.enumerated().flatMap { index, node in
+                ids.contains(node.id)
+                    ? [Placement(node: node, folderID: folderID, index: index)]
+                    : find(in: node.children ?? [], folderID: node.id)
+            }
+        }
+        return find(in: root, folderID: nil)
     }
 
     // MARK: - Recursive helpers
@@ -151,28 +290,8 @@ final class BookmarkStore: ObservableObject {
         return nil
     }
 
-    @discardableResult
-    private func append(_ node: BookmarkNode, to folderID: UUID?) -> Bool {
-        guard let folderID else {
-            root.append(node)
-            return true
-        }
-        return appendNode(node, toFolder: folderID, in: &root)
-    }
-
-    private func appendNode(_ node: BookmarkNode, toFolder folderID: UUID,
-                            in nodes: inout [BookmarkNode]) -> Bool {
-        for index in nodes.indices {
-            if nodes[index].id == folderID, nodes[index].isFolder {
-                nodes[index].children!.append(node)
-                return true
-            }
-            if nodes[index].children != nil,
-               appendNode(node, toFolder: folderID, in: &nodes[index].children!) {
-                return true
-            }
-        }
-        return false
+    private func allNodes(in nodes: [BookmarkNode]) -> [BookmarkNode] {
+        nodes.flatMap { [$0] + allNodes(in: $0.children ?? []) }
     }
 
     private func removeAll(in nodes: inout [BookmarkNode],

@@ -129,7 +129,7 @@ struct ContentView: View {
         return Button(action: {
             guard let address = store.selectedTab?.currentAddress else { return }
             if isBookmarked {
-                bookmarks.remove(address: address)
+                bookmarks.remove(address: address, undo: store.undoManager)
             } else {
                 store.showAddBookmark = true
             }

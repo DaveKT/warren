@@ -88,7 +88,7 @@ struct AddBookmarkSheet: View {
         guard let address = store.selectedTab?.currentAddress else { return }
         bookmarks.addBookmark(
             title: title.trimmingCharacters(in: .whitespaces),
-            address: address, to: folderID)
+            address: address, to: folderID, undo: store.undoManager)
         dismiss()
     }
 }
@@ -97,6 +97,9 @@ struct BookmarkManagerView: View {
     @EnvironmentObject private var bookmarks: BookmarkStore
     @EnvironmentObject private var store: BrowserStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.undoManager) private var undoManager
+    /// The one this sheet opened with, kept for when it closes.
+    @State private var sheetUndo: UndoManager?
     @State private var selection = Set<UUID>()
     @State private var renaming: BookmarkNode?
     @State private var renameText = ""
@@ -104,7 +107,7 @@ struct BookmarkManagerView: View {
     var body: some View {
         VStack(spacing: 0) {
             BookmarkOutline(nodes: bookmarks.root, selection: $selection) { ids, folderID, index in
-                bookmarks.move(ids: ids, to: folderID, at: index)
+                bookmarks.move(ids: ids, to: folderID, at: index, undo: undoManager)
                 selection = ids
             }
             .frame(minHeight: 300)
@@ -135,10 +138,18 @@ struct BookmarkManagerView: View {
             .padding(10)
         }
         .frame(width: 520, height: 400)
+        .onAppear {
+            sheetUndo = undoManager
+            if let undoManager { bookmarks.managerOpened(undo: undoManager) }
+        }
+        // ⌘Z in the browser window can still undo what was done here.
+        .onDisappear {
+            if let sheetUndo { bookmarks.managerClosed(undo: sheetUndo, handingTo: store.undoManager) }
+        }
         .alert("Rename", isPresented: renameBinding, presenting: renaming) { node in
             TextField("Name", text: $renameText)
             Button("Rename") {
-                bookmarks.rename(id: node.id, to: renameText)
+                bookmarks.rename(id: node.id, to: renameText, undo: undoManager)
             }
             Button("Cancel", role: .cancel) {}
         }
@@ -176,18 +187,18 @@ struct BookmarkManagerView: View {
 
     private func newFolder() {
         let parent = singleSelectedNode?.isFolder == true ? singleSelectedNode?.id : nil
-        let id = bookmarks.addFolder(named: "New Folder", to: parent)
+        let id = bookmarks.addFolder(named: "New Folder", to: parent, undo: undoManager)
         selection = [id]
         beginRename()
     }
 
     private func removeSelected() {
-        bookmarks.remove(ids: selection)
+        bookmarks.remove(ids: selection, undo: undoManager)
         selection.removeAll()
     }
 
     private func moveSelected(to folderID: UUID?) {
-        bookmarks.move(ids: selection, to: folderID)
+        bookmarks.move(ids: selection, to: folderID, undo: undoManager)
     }
 
     private func openSelected() {

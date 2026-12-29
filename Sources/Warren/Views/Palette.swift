@@ -122,7 +122,7 @@ enum Theme: String, CaseIterable, Identifiable {
         switch self {
         case .monochrome, .roots: (light, dark) = (0.19, 0.42)
         case .moss: (light, dark) = (0.36, 0.16)
-        case .sunset: (light, dark) = (0.46, 0.19)
+        case .sunset: (light, dark) = (0.24, 0.30)
         }
         return Color(nsColor: NSColor(name: nil) {
             let isDark = Palette.isDark($0)

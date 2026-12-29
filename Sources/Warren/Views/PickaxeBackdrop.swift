@@ -30,7 +30,7 @@ enum PickaxeBackdrop {
         switch theme {
         case .monochrome, .roots: base = Theme.rgb(0xBB525B)
         case .moss: base = Theme.rgb(0xE9E275)
-        case .sunset: base = Theme.rgb(0xF2C43D)
+        case .sunset: base = Theme.rgb(0x3E9CBF)
         }
         let ground = dark ? NSColor(srgbRed: 0.11, green: 0.11, blue: 0.11, alpha: 1) : .white
         return base.blended(withFraction: 1 - strength, of: ground) ?? base

@@ -164,11 +164,15 @@ struct HelpView: View {
                     """)
                 }
 
-                section("Saving pages") {
+                section("Saving pages and files") {
                     Text("""
                     Save any menu or text page with ⌘S (plain text) or ⇧⌘S \
                     (Markdown). Markdown export turns menus into link lists, \
                     keeps ASCII art aligned, and preserves the page's source URL.
+
+                    Clicking a document, archive, or other binary file asks where \
+                    to save it. To save any other link without opening it, \
+                    right-click it and choose Download Linked File….
                     """)
                 }
 

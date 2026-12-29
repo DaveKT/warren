@@ -8,9 +8,10 @@ with gopher URLs per [RFC 4266](https://www.rfc-editor.org/rfc/rfc4266).
 
 ## Install
 
-Download the latest DMG or zip from the
-[Releases page](https://github.com/DaveKT/warren/releases), open it,
-and drag Warren to the Applications folder. Requires macOS 14+.
+Download the DMG or zip from the
+[latest release](https://github.com/DaveKT/warren/releases/latest), open
+it, and drag Warren to the Applications folder. Requires macOS 14+ on a
+Mac with Apple silicon.
 
 The app is Developer ID signed and notarized by Apple, so it opens
 directly — no Gatekeeper workarounds needed.
@@ -34,6 +35,9 @@ directly — no Gatekeeper workarounds needed.
   current session. Each window keeps its own tabs; ⌘-click a link to
   open it in a new tab. Hovering a link shows its type and address at
   the bottom of the window
+- **Downloads** — binary files and documents open a save dialog with the
+  file's own name, even when the server's menu line adds its date and
+  size; right-click → Download Linked File… saves any link
 - **Select and copy** — select any span of page text, across lines and
   links, and copy it as plain text with ⌘C. On menus, paragraphs the
   server sent as hard-wrapped lines are rejoined (ASCII art, lists, and
@@ -84,9 +88,11 @@ directly — no Gatekeeper workarounds needed.
   for case matching, regular expressions, and searching all tabs in the
   window. In dark mode, matches use a solid, high-contrast highlight
 - **Save as TXT / Markdown** — ⌘S / ⇧⌘S; menus become Markdown link lists,
-  text pages are fenced to preserve formatting
-- **Text size** — ⌘+ / ⌘− / ⌘0 scale page content (chrome stays put);
-  the chosen size persists across launches
+  text pages are fenced to preserve formatting. The suggested name is the
+  page's title or file name
+- **Text size** — ⌘+ / ⌘− / ⌘0 scale page content (chrome stays put),
+  keeping your selection and your place on the page; the chosen size
+  persists across launches
 - **gopher:// link handling** — Warren registers as the system handler,
   so gopher links clicked in Safari, PDFs, or other apps open in a new tab
 - **Automatic updates** — Warren → Check for Updates… looks for a newer
@@ -127,7 +133,8 @@ and open that.
 
 1. Bump `CFBundleShortVersionString` and `CFBundleVersion` in
    `Scripts/build-app.sh`. Sparkle compares `CFBundleVersion`, so it must
-   go up with every release.
+   go up with every release, whatever the version is called: 1.0 is build
+   11, after the betas 1.0b to 1.8b.
 2. `./Scripts/make-dmg.sh` builds, signs, and notarizes
    `build/Warren-<version>.dmg`.
 3. Make the zip: `xcrun stapler staple build/Warren.app` (the DMG's
@@ -138,7 +145,7 @@ and open that.
    `appcast.xml`, signing it with the Sparkle key in the login keychain.
    Run it only after the DMG is stapled: stapling changes its bytes.
 5. Push `main` up to the version bump, then create the GitHub
-   pre-release `v<version>`, titled "Warren <version>", with the DMG and
+   release `v<version>`, titled "Warren <version>", with the DMG and
    zip attached and the same notes. `gh release create --target` needs
    the full 40-character commit SHA.
 6. Commit and push `appcast.xml` last, so the feed never points at a
@@ -160,7 +167,8 @@ up: without it, installed copies can't be sent updates.
   (Network.framework)
 - `Sources/Warren/Views` — SwiftUI interface; menu and text pages draw
   in an AppKit text view (`PageTextView`) so selection spans the whole
-  page and very long files render
+  page and very long files render, and the bookmark manager's list is an
+  AppKit outline view (`BookmarkOutline`) for drag and drop
 - `Sources/Warren/Export` — TXT/Markdown page export
 - `Sources/Warren/Updates` — automatic updates (Sparkle)
 - `Scripts` — app-bundle assembly, release DMG packaging, and the update

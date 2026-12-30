@@ -23,7 +23,7 @@ VERSION = "1.0"
 RELEASED = "December 29, 2026"
 # Where the site is served from. Only the 404 page needs it: GitHub shows it
 # at any missing address, so its links can't be relative.
-BASE = "/warren/"
+BASE = "/"
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"

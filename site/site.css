@@ -1,3 +1,7 @@
+/* The fonts are served from here, not Google, so visits stay private. */
+@font-face{font-family:"Gabarito";src:url(fonts/gabarito.woff2) format("woff2");font-weight:700 800;font-display:swap;unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:"Instrument Sans";src:url(fonts/instrument-sans.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:"JetBrains Mono";src:url(fonts/jetbrains-mono.woff2) format("woff2");font-weight:400 600;font-display:swap;unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
 :root{color-scheme:light dark;
 --sky:light-dark(#9fdcea,#0d1f30);--sky2:light-dark(#e4f7f8,#28506a);--ink:light-dark(#1c2a30,#eef8fa);
 --hill:light-dark(#b9cf8f,#27443f);--grass:light-dark(#7d9440,#3f5a33);--grass2:light-dark(#5f7430,#2c4226);

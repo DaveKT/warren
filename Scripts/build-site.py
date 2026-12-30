@@ -28,7 +28,8 @@ BASE = "/warren/"
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 R = "https://github.com/DaveKT/warren"
-DMG = f"{R}/releases/download/v{VERSION}/Warren-{VERSION}.dmg"
+# Every release has a copy of its DMG under this name.
+DMG = f"{R}/releases/latest/download/Warren.dmg"
 
 gopher='''<svg class="goph %s" viewBox="0 0 160 130" role="img" aria-label="A gopher peeking over the edge"><defs><linearGradient id="fur%s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c08a55"/><stop offset="1" stop-color="#8a5a33"/></linearGradient></defs>
 <g><ellipse cx="38" cy="34" rx="13" ry="14" fill="#8a5a33"/><ellipse cx="39" cy="36" rx="7" ry="8" fill="#e2a98a"/><ellipse cx="122" cy="34" rx="13" ry="14" fill="#7a4e2b"/><ellipse cx="121" cy="36" rx="7" ry="8" fill="#d2987a"/>
@@ -96,7 +97,7 @@ def md(t): # the few Markdown forms the release notes use
 notes=md((ROOT / f"docs/release-notes/{VERSION}.md").read_text())
 new=top("whats-new.html","What’s New",'<p>Warren checks for new versions from Warren &gt; Check for Updates, and can check once a day in Settings &gt; General.</p>',4)+f'<main><section class="band s1"><div class="in rel"><h2>Warren {VERSION}</h2><p class="note" style="margin:10px 0 24px">{RELEASED}</p>{notes}<p class="end"><a href="{R}/releases">Release notes for all releases are on GitHub</a></p></div></section></main>'
 nf=top("404.html","Page not found",'<p class="lead">This burrow leads nowhere. Go back to the <a href="index.html">Warren home page</a>.</p>',5)+'<main><section class="band s1"></section></main>'
-fonts='<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@700;800&family=Instrument+Sans:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">'
+fonts=''.join(f'<link rel="preload" href="fonts/{f}.woff2" as="font" type="font/woff2" crossorigin>' for f in ('gabarito','instrument-sans'))
 def page(title,desc,body,css,extra=''): return f'<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>{title}</title>{extra}<meta name="description" content="{desc}"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="icon.png">{fonts}{css}</head><body>\n{body}\n</body></html>\n'
 P=[('index','Warren: a Gopher browser for your Mac','A free, native Mac app for exploring Gopherspace.',home),('features','Features – Warren','Everything Warren does.',features),('download','Download – Warren',f'Download Warren {VERSION} for Mac.',download),('whats-new','What’s New – Warren','Release notes for Warren.',new),('404','Page not found – Warren','Page not found.',nf)]
 CSS='<link rel="stylesheet" href="site.css">'

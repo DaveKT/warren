@@ -146,8 +146,10 @@ and open that.
    Run it only after the DMG is stapled: stapling changes its bytes.
 5. Push `main` up to the version bump, then create the GitHub
    release `v<version>`, titled "Warren <version>", with the DMG and
-   zip attached and the same notes. `gh release create --target` needs
-   the full 40-character commit SHA.
+   zip attached and the same notes. Also attach a copy of the DMG named
+   `Warren.dmg`: the website's Download button gets it from the latest
+   release. `gh release create --target` needs the full 40-character
+   commit SHA.
 6. Commit and push `appcast.xml` last, so the feed never points at a
    missing download. Installed copies find the update at their next
    check.
@@ -189,6 +191,10 @@ The license covers the code only. The name "Warren", the Warren app icon,
 and the warren1436.app domain are not licensed for use by others: if you
 distribute a modified version, please give it a different name and icon so
 it isn't mistaken for the official, notarized builds.
+
+The website's fonts in `site/fonts` are third-party, under the
+[SIL Open Font License](https://openfontlicense.org), with each font's
+copy beside it.
 
 Reference material in `docs/refs` is third-party and keeps its own terms:
 RFC 1436 is published by the IETF, and the Gopher (protocol) article is

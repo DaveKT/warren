@@ -151,6 +151,10 @@ and open that.
 6. Commit and push `appcast.xml` last, so the feed never points at a
    missing download. Installed copies find the update at their next
    check.
+7. Update the website's Download and What's New pages: add the notes as
+   `docs/release-notes/<version>.md`, set `VERSION` and `RELEASED` in
+   `Scripts/build-site.py`, run it, and push. The other pages don't name a
+   version.
 
 A notarization error 403 ("A required agreement is missing or has
 expired") means a new Apple developer agreement needs accepting.
@@ -171,8 +175,10 @@ up: without it, installed copies can't be sent updates.
   AppKit outline view (`BookmarkOutline`) for drag and drop
 - `Sources/Warren/Export` — TXT/Markdown page export
 - `Sources/Warren/Updates` — automatic updates (Sparkle)
-- `Scripts` — app-bundle assembly, release DMG packaging, and the update
-  feed (`appcast.xml`)
+- `Scripts` — app-bundle assembly, release DMG packaging, the update
+  feed (`appcast.xml`), and the website's pages (`build-site.py`)
+- `site` — the website, published to GitHub Pages whenever it changes on
+  `main` (`.github/workflows/site.yml`). `build-site.py` writes the HTML
 - `Resources` — the app icon (`AppIcon.icns`)
 
 ## License

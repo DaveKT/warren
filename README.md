@@ -4,6 +4,8 @@ A native Swift/SwiftUI Gopher browser for macOS, implementing the Gopher
 protocol as specified in [RFC 1436](https://www.rfc-editor.org/rfc/rfc1436)
 with gopher URLs per [RFC 4266](https://www.rfc-editor.org/rfc/rfc4266).
 
+**Website:** [warren1436.app](https://warren1436.app)
+
 ![Warren showing its home page with bookmarks, and a second window browsing the Floodgap gopher menu in tabs](docs/imgs/Warren_Screens.png)
 
 ## Install
@@ -179,7 +181,7 @@ up: without it, installed copies can't be sent updates.
 - `Sources/Warren/Updates` — automatic updates (Sparkle)
 - `Scripts` — app-bundle assembly, release DMG packaging, the update
   feed (`appcast.xml`), and the website's pages (`build-site.py`)
-- `site` — the website, published to GitHub Pages whenever it changes on
+- `site` — the website ([warren1436.app](https://warren1436.app)), published to GitHub Pages whenever it changes on
   `main` (`.github/workflows/site.yml`). `build-site.py` writes the HTML
 - `Resources` — the app icon (`AppIcon.icns`)
 

@@ -8,7 +8,7 @@ with gopher URLs per [RFC 4266](https://www.rfc-editor.org/rfc/rfc4266).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/imgs/warren-dark.png">
-  <img src="docs/imgs/warren-light.png" width="848" alt="Warren showing a sample gopher page that says Welcome to the Gopherspace in ASCII art, with links below">
+  <img src="docs/imgs/warren-light.png" width="678" alt="Warren showing a sample gopher page that says Welcome to the Gopherspace in ASCII art, with links below">
 </picture>
 
 ## Install

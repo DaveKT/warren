@@ -6,7 +6,10 @@ with gopher URLs per [RFC 4266](https://www.rfc-editor.org/rfc/rfc4266).
 
 **Website:** [warren1436.app](https://warren1436.app)
 
-![Warren showing its home page with bookmarks, and a second window browsing the Floodgap gopher menu in tabs](docs/imgs/Warren_Screens.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="site/hero-dark.png">
+  <img src="site/hero-light.png" width="800" alt="Warren showing a sample gopher page that says Welcome to the Gopherspace in ASCII art, with links below">
+</picture>
 
 ## Install
 

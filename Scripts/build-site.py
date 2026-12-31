@@ -19,8 +19,8 @@ import re
 import sys
 from pathlib import Path
 
-VERSION = "1.0"
-RELEASED = "December 29, 2026"
+VERSION = "1.0.1"
+RELEASED = "December 31, 2026"
 # Where the site is served from. Only the 404 page needs it: GitHub shows it
 # at any missing address, so its links can't be relative.
 BASE = "/"
@@ -82,11 +82,12 @@ fe=[('Every Gopher item type','Menus, text files, index searches, images, downlo
 features=top("features.html","Features",'<p class="lead">Everything Warren does, from the protocol up to the menu bar.</p>',2)+f'''<main><section class="band s1"><div class="in"><ul class="feats">{"".join(f"<li><h3>{h}</h3><p>{t}</p></li>" for h,t in fe)}</ul></div></section><section class="band s2">{edge("soil2",E1)}<div class="in">{pic("home","Warren’s home page, listing the starter bookmarks","shot")}</div></section><section class="band s4">{edge("soil4",E2)}<div class="in cta"><a class="btn" href="download.html">Download Warren for Mac</a></div></section></main>'''
 download=top("download.html",f"Download Warren {VERSION}",f'<p><a class="btn" href="{DMG}">Download Warren.dmg</a></p><p class="note">Free and open source · Requires a Mac with Apple silicon and macOS 14 or later</p>',3)+f'''<main><section class="band s1"><div class="in"><h2>Install</h2><ol class="steps"><li>Download Warren.dmg.</li><li>Open the DMG and drag Warren to the Applications folder.</li><li>Open Warren from the Applications folder.</li></ol></div></section>
 <section class="band s2">{edge("soil2",E1)}<div class="in two"><h2>Signed and notarized by Apple</h2><p class="lead">Warren is signed with an Apple Developer ID and notarized by Apple, so macOS knows it comes from an identified developer and has been checked for malicious software. You don’t need to change any security settings to run it. The first time it opens, macOS asks you to confirm opening an app downloaded from the internet, as it does for any downloaded app; click Open.</p></div></section>
-<section class="band s3">{edge("soil3",E2)}<div class="in two"><h2>Updates</h2><div class="lead"><p>Warren installs new versions from inside the app. Choose Warren &gt; Check for Updates, or turn on daily checks in Settings &gt; General, and the update installs when Warren quits.</p><p>If you used a beta of Warren: versions 1.7b and 1.8b update to 1.0 from inside the app. Version 1.6b and earlier need one manual download of Warren 1.0 from this page.</p></div></div></section></main>'''
+<section class="band s3">{edge("soil3",E2)}<div class="in two"><h2>Updates</h2><div class="lead"><p>Warren installs new versions from inside the app. Choose Warren &gt; Check for Updates, or turn on daily checks in Settings &gt; General, and the update installs when Warren quits.</p><p>If you used a beta of Warren: versions 1.7b and 1.8b update to {VERSION} from inside the app. Version 1.6b and earlier need one manual download of Warren {VERSION} from this page.</p></div></div></section></main>'''
 def md(t): # the few Markdown forms the release notes use
     out=[];ul=False
     for l in t.strip().split('\n'):
         l=re.sub(r'\*\*(.+?)\*\*',r'<strong>\1</strong>',l.replace('&','&amp;'))
+        l=re.sub(r'`(.+?)`',r'<code>\1</code>',l)
         if l.startswith('- '):
             if not ul: out.append('<ul>');ul=True
             out.append(f'<li>{l[2:]}</li>')

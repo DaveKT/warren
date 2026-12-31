@@ -41,6 +41,7 @@ nav .logo{display:flex;align-items:center;gap:10px;margin-inline-end:auto;font:8
 .years{margin-top:44px;display:grid;gap:34px}.years div{display:grid;grid-template-columns:190px minmax(0,1fr);gap:8px 40px;align-items:start}
 .years p{font-size:19px;max-width:74ch}.years b{font:800 clamp(46px,6vw,72px)/.9 Gabarito,ui-rounded,sans-serif;color:var(--sun)}
 .end{margin-top:40px;padding-top:28px;border-top:2px solid var(--floor)}
+code{font:.9em "JetBrains Mono",ui-monospace,Menlo,monospace}
 .menu{list-style:none;margin:28px 0 0;padding:clamp(18px,3vw,32px);background:light-dark(#fffdf9,#1e1e1e);color:light-dark(#1d1d1f,#f1f1f1);border-radius:16px;font:15px/1.5 "JetBrains Mono",ui-monospace,Menlo,monospace;display:grid;gap:18px}
 .menu li{display:grid;grid-template-columns:26px minmax(0,1fr);gap:12px}.menu a{color:light-dark(#307995,#5fb8d8);font-weight:600;overflow-wrap:anywhere}.menu svg{width:22px;height:22px;margin-top:2px;color:light-dark(#777,#999)}.menu span{display:block}
 .cta{text-align:center;display:grid;justify-items:center;gap:22px}

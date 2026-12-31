@@ -39,6 +39,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>NSPrincipalClass</key>        <string>NSApplication</string>
     <key>NSHighResolutionCapable</key> <true/>
     <key>NSSupportsAutomaticTermination</key> <false/>
+    <!-- Mark downloads as coming from the internet, so Gatekeeper checks them. -->
+    <key>LSFileQuarantineEnabled</key> <true/>
     <key>CFBundleURLTypes</key>
     <array>
         <dict>

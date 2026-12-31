@@ -83,6 +83,17 @@ final class StoreFileTests: XCTestCase {
         XCTAssertEqual(try files(), ["bookmarks.json"])
     }
 
+    func testRestoresStartersToAnEmptyList() throws {
+        try write(#"{"version": 2, "items": []}"#, to: "bookmarks.json")
+        let store = BookmarkStore(folder: folder)
+        store.restoreStarterBookmarks(undo: nil)
+        XCTAssertEqual(store.root.map(\.title), starterTitles)
+        XCTAssertEqual(BookmarkStore(folder: folder).root.map(\.title), starterTitles)
+
+        store.restoreStarterBookmarks(undo: nil)
+        XCTAssertEqual(store.root.count, starterTitles.count, "only when there are none")
+    }
+
     // MARK: History
 
     func testNoHistoryFileGivesEmptyHistory() {

@@ -16,11 +16,23 @@ struct SettingsView: View {
 private struct GeneralSettings: View {
     @AppStorage(SessionStore.restoreAtLaunchKey) private var restoreAtLaunch = false
     @EnvironmentObject private var updater: AppUpdater
+    @EnvironmentObject private var bookmarks: BookmarkStore
+    @Environment(\.undoManager) private var undoManager
 
     var body: some View {
         Form {
             Toggle("Reopen windows and tabs from last session when Warren opens", isOn: $restoreAtLaunch)
             Text("Otherwise, History → Reopen All Windows from Last Session brings them back.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            Divider()
+                .padding(.vertical, 6)
+            Button("Restore Starter Bookmarks") {
+                bookmarks.restoreStarterBookmarks(undo: undoManager)
+            }
+            .disabled(bookmarks.hasBookmarks)
+            Text("Adds the bookmarks Warren came with. Available when you have no bookmarks.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
 

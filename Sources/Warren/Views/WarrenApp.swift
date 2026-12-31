@@ -29,6 +29,7 @@ struct WarrenApp: App {
         Settings {
             SettingsView()
                 .environmentObject(updater)
+                .environmentObject(bookmarks)
         }
 
         Window("Warren Help", id: "help") {

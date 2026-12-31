@@ -61,6 +61,9 @@ final class BookmarkStore: ObservableObject {
         return firstNode(in: root) { $0.urlString == url } != nil
     }
 
+    /// Folders alone don't count.
+    var hasBookmarks: Bool { firstNode(in: root) { !$0.isFolder } != nil }
+
     func node(withID id: UUID) -> BookmarkNode? {
         firstNode(in: root) { $0.id == id }
     }
@@ -97,6 +100,13 @@ final class BookmarkStore: ObservableObject {
 
     private func add(_ node: BookmarkNode, to folderID: UUID?, named name: String, undo: UndoManager?) {
         perform(.insert([Placement(node: node, folderID: folderID, index: .max)]), named: name, undo: undo)
+    }
+
+    /// Settings → General, for someone who removed them all.
+    func restoreStarterBookmarks(undo: UndoManager?) {
+        guard !hasBookmarks else { return }
+        let placements = Self.starterBookmarks.map { Placement(node: $0, folderID: nil, index: .max) }
+        perform(.insert(placements), named: "Restore Starter Bookmarks", undo: undo)
     }
 
     func remove(ids: Set<UUID>, undo: UndoManager?) {

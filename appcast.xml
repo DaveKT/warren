@@ -3,6 +3,46 @@
     <channel>
         <title>Warren</title>
         <item>
+            <title>1.0.1</title>
+            <pubDate>Thu, 31 Dec 2026 15:11:07 -0500</pubDate>
+            <link>https://github.com/DaveKT/warren</link>
+            <sparkle:fullReleaseNotesLink>https://github.com/DaveKT/warren/releases/tag/v1.0.1</sparkle:fullReleaseNotesLink>
+            <sparkle:version>12</sparkle:version>
+            <sparkle:shortVersionString>1.0.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <description sparkle:format="markdown"><![CDATA[Warren 1.0.1 fixes twelve bugs, some of them about security and privacy. Updating is recommended for everyone.
+
+## Security fixes
+
+- **Addresses with hidden line breaks are refused.** A specially made gopher:// address could send several lines of text to any server, including one on your own network. Warren now says the address isn't valid and sends nothing.
+- **Links can't open just anything.** Web and mail links open as before, and Gopher links open in Warren. For telnet links and links to other apps, Warren shows the whole address and asks first. It never opens `file:`, `smb:`, `cifs:`, `afp:`, `nfs:`, `vnc:` or `ssh:` links, which reach files on your Mac, shared folders and other computers.
+- **Downloads are checked by macOS.** Files you download are now marked as coming from the internet, so macOS gives its usual warning before opening an app or script.
+
+## Privacy
+
+- **Clear History clears everywhere.** The pages you clear, and the words you searched for, are also removed from each tab's Back and Forward history, recently closed tabs, and the saved session. Pages you have open stay open.
+
+## Fixes
+
+- **Stop works** — the ✕ button stops a page that's loading instead of starting it again. There's also Go → **Stop** (⌘.).
+- **Large downloads** — files over 64 MB can be downloaded. The bar at the bottom of the window shows how much has arrived, with a button to cancel.
+- If your bookmarks or history file is damaged, Warren keeps it under another name and tells you, instead of saving over it.
+- A bookmark list you've emptied stays empty.
+- Warren says so when a page can't be saved.
+- Links in pages saved as Markdown work whatever characters their address has.
+- Bookmarks and history for servers with an IPv6 address open again.
+- Resting the pointer on a link no longer shows an internal value like `warren-item:15`.
+
+## New
+
+- **Restore Starter Bookmarks** — if you have no bookmarks, Settings (⌘,) → **General** can bring back the ones Warren came with.
+
+The DMG and zip contain the same Developer ID–signed, Apple-notarized app. Requires macOS 14 or later on a Mac with Apple silicon.
+]]></description>
+            <enclosure url="https://github.com/DaveKT/warren/releases/download/v1.0.1/Warren-1.0.1.dmg" length="1938053" type="application/octet-stream" sparkle:edSignature="p90KRYUEmI1QVtZgSXqmp70RpeOvv/yzma9fKsSuMa6F9r5jg9QKDH1SdM9FwXoWsrBbTuIAMivJ66uYoiB5Dg=="/>
+        </item>
+        <item>
             <title>1.0</title>
             <pubDate>Tue, 29 Dec 2026 15:27:39 -0500</pubDate>
             <link>https://github.com/DaveKT/warren</link>
@@ -58,31 +98,6 @@ The DMG and zip contain the same Developer ID–signed, Apple-notarized app. Req
 The DMG and zip contain the same Developer ID–signed, Apple-notarized app. Requires macOS 14+.
 ]]></description>
             <enclosure url="https://github.com/DaveKT/warren/releases/download/v1.8b/Warren-1.8b.dmg" length="1832075" type="application/octet-stream" sparkle:edSignature="rWt8frCswPIsowRpk2wjbSM54JOfpw2/csw37OuQaHAnAulLt5PiuOr2R8jXSkFskd695SLyBR8iAp4NSP72CA=="/>
-        </item>
-        <item>
-            <title>1.7b</title>
-            <pubDate>Sat, 14 Nov 2026 16:50:46 -0500</pubDate>
-            <link>https://github.com/DaveKT/warren</link>
-            <sparkle:fullReleaseNotesLink>https://github.com/DaveKT/warren/releases/tag/v1.7b</sparkle:fullReleaseNotesLink>
-            <sparkle:version>9</sparkle:version>
-            <sparkle:shortVersionString>1.7b</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[## What's new since 1.6b
-
-- **Automatic updates** — Warren → **Check for Updates…** looks for a newer version, shows what's new, and installs it for you. In Settings (⌘,) → **General**, Warren can check once a day on its own and download updates in the background, installing them when you quit. This is the first version with the updater, so copies of 1.6b and earlier need this one last manual update; from 1.7b on, updates arrive inside the app.
-- **Image lightbox** — clicking an image link on a page now opens the image over the page, which dims behind it, instead of leaving the page. Each tab keeps its own image as you switch tabs, and the rest of the window stays usable. Close it with Esc, Back (⌘[), ⌘W, the ✕ button, or a click outside the image. Large images shrink to fit the window.
-- **Full-size images in a new tab** — ⌘-click an image link, choose **Open in New Tab** from its right-click menu, or use the button beside ✕ in the lightbox to see an image at full size. Images opened from the address bar, a bookmark, or History also fill the tab, as before.
-- **Animated GIFs play** — in both the lightbox and the full-tab view.
-
-## Known minor issues
-
-- Changing the text size (⌘+ / ⌘−) clears the current text selection.
-- The link hover label can briefly show a stale link after a reload or while scrolling, until the pointer moves.
-
-The DMG and zip contain the same Developer ID–signed, Apple-notarized app. Requires macOS 14+.
-]]></description>
-            <enclosure url="https://github.com/DaveKT/warren/releases/download/v1.7b/Warren-1.7b.dmg" length="1783435" type="application/octet-stream" sparkle:edSignature="75jloGKitAAOREYHCCfRg9Om0JirCSv7eav/moznSHMSEIOs0/jozzcs59iW1u4JKF2e7chuFmhyVU+1h2xaCw=="/>
         </item>
     </channel>
 </rss>

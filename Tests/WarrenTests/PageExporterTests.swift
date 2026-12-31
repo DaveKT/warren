@@ -26,4 +26,60 @@ final class PageExporterTests: XCTestCase {
         let url = folder.appendingPathComponent("missing/page.txt")
         XCTAssertThrowsError(try PageExporter.write("text", to: url))
     }
+
+    // MARK: Link addresses (issue #29)
+
+    private static let hostileMenu: [GopherItem] = [
+        link("1", "Plain", "/docs"),
+        link("0", "Parens", "/a)b(c"),
+        link("0", "Host", "/x", host: "h.example)<b> c"),
+        link("h", "Web", "URL:https://example.com/a) b<c>\\d"),
+        link("h", "File", "URL:file:///Applications/My_App.app"),
+        link("h", "Gopher", "URL:gopher://example.org/1/x"),
+        link("h", "Ftp", "URL:ftp://example.com/x"),
+        link("h", "Page", "/page.html"),
+    ]
+
+    private static func link(_ type: Character, _ display: String, _ selector: String,
+                             host: String = "example.com") -> GopherItem {
+        GopherItem(typeChar: type, display: display, selector: selector, host: host, port: 70)
+    }
+
+    private let menuAddress = GopherAddress(host: "example.com", selector: "/a<b>(c)")
+
+    func testMarkdownEscapesAddresses() {
+        let text = PageExporter.render(content: .menu(Self.hostileMenu), title: "Menu",
+                                       address: menuAddress, format: .markdown)
+        XCTAssertEqual(text, """
+        # Menu
+
+        Source: <gopher://example.com/1/a%3Cb%3E%28c%29>
+
+        - [Plain](gopher://example.com/1/docs) *(Menu)*
+        - [Parens](gopher://example.com/0/a%29b%28c) *(Text)*
+        - [Host](gopher://h.example%29%3Cb%3E%20c/0/x) *(Text)*
+        - [Web](https://example.com/a%29%20b%3Cc%3E%5Cd) *(HTML)*
+        - File: file:///Applications/My\\_App.app *(HTML)*
+        - [Gopher](gopher://example.org/1/x) *(HTML)*
+        - Ftp: ftp://example.com/x *(HTML)*
+        - [Page](gopher://example.com/h/page.html) *(HTML)*
+
+        """)
+    }
+
+    func testPlainTextEscapesAddresses() {
+        let text = PageExporter.render(content: .menu(Self.hostileMenu), title: "Menu",
+                                       address: menuAddress, format: .plainText)
+        let lines = text?.components(separatedBy: "\n") ?? []
+        XCTAssertTrue(lines.contains("[HTML] Web  <https://example.com/a%29%20b%3Cc%3E%5Cd>"))
+        XCTAssertTrue(lines.contains("[HTML] File  file:///Applications/My_App.app"))
+        XCTAssertTrue(lines.contains("[Menu] Plain  <gopher://example.com/1/docs>"))
+    }
+
+    /// Encoding happens at export only; the stored form stays the same.
+    func testEncodedAddressIsTheSamePlace() {
+        let address = GopherAddress(host: "example.com", typeChar: "0", selector: "/a)b (c")
+        XCTAssertEqual(GopherAddress.parse(PageExporter.linkDestination(address.urlString)), address)
+        XCTAssertEqual(address.urlString, "gopher://example.com/0/a)b%20(c")
+    }
 }

@@ -279,6 +279,13 @@ struct PageTextView: NSViewRepresentable {
             return true
         }
 
+        /// A link's tooltip would be its private warren-item: URL. The label
+        /// at the bottom of the window shows the real address.
+        func textView(_ textView: NSTextView, willDisplayToolTip tooltip: String,
+                      forCharacterAt characterIndex: Int) -> String? {
+            nil
+        }
+
         /// Items that can be shown in a tab of their own.
         private static func opensInNewTab(_ item: GopherItem) -> Bool {
             item.type == .menu || item.type == .textFile || item.type?.isImage == true

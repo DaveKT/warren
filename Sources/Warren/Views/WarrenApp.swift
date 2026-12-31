@@ -201,9 +201,11 @@ private struct BrowserCommands: Commands {
             Menu("Clear History") {
                 ForEach(HistoryStore.ClearRange.allCases, id: \.self) { range in
                     Button(range.label) { history.confirmAndClear(range) }
+                        // All History also clears the tabs and the saved
+                        // session, which can have pages the list doesn't.
+                        .disabled(range != .all && history.items.isEmpty)
                 }
             }
-            .disabled(history.items.isEmpty)
         }
         CommandMenu("Bookmarks") {
             Button("Add Bookmark…") { store?.showAddBookmark = true }

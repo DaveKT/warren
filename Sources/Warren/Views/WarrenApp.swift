@@ -10,7 +10,7 @@ struct WarrenApp: App {
 
     var body: some Scene {
         WindowGroup(id: BrowserWindow.sceneID) {
-            BrowserWindow(history: history, session: session)
+            BrowserWindow(history: history, bookmarks: bookmarks, session: session)
                 .environmentObject(bookmarks)
                 .environmentObject(history)
                 .frame(minWidth: 700, minHeight: 450)
@@ -52,12 +52,14 @@ private struct BrowserWindow: View {
     static let sceneID = "browser"
 
     @StateObject private var store: BrowserStore
+    let bookmarks: BookmarkStore
     let session: SessionStore
     @Environment(\.undoManager) private var undoManager
     @Environment(\.openWindow) private var openWindow
 
-    init(history: HistoryStore, session: SessionStore) {
+    init(history: HistoryStore, bookmarks: BookmarkStore, session: SessionStore) {
         _store = StateObject(wrappedValue: BrowserStore(history: history))
+        self.bookmarks = bookmarks
         self.session = session
     }
 
@@ -72,10 +74,18 @@ private struct BrowserWindow: View {
             .onAppear {
                 store.undoManager = undoManager
                 session.register(store) { openWindow(id: Self.sceneID) }
+                // Wait a turn, so the window is there to show the alert on.
+                DispatchQueue.main.async { reportDamagedFiles() }
             }
             .onChange(of: undoManager) { store.undoManager = undoManager }
             // A link from another app opens in a new tab of this window.
             .onOpenURL { store.openExternal($0) }
+    }
+
+    /// The first window to appear says which files couldn't be read.
+    private func reportDamagedFiles() {
+        let files = [bookmarks.takeDamagedFile()].compactMap { $0 }
+        DamagedFileAlert.show(files, in: store.window)
     }
 }
 

@@ -25,7 +25,7 @@ enum GopherClient {
     static let idleTimeout: TimeInterval = 30
 
     static func fetch(_ address: GopherAddress) async throws -> Data {
-        let session = Session(address: address)
+        let session = Session(address: address, request: try request(for: address))
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 session.start(continuation: continuation)
@@ -34,12 +34,25 @@ enum GopherClient {
             session.cancel()
         }
     }
+
+    /// The line to send for an address. Parsed addresses are already
+    /// checked for line breaks; this covers ones built another way.
+    static func request(for address: GopherAddress) throws -> Data {
+        var line = address.selector
+        guard !line.unicodeScalars.contains("\t") else { throw GopherError.invalidAddress }
+        if let query = address.searchQuery, !query.isEmpty {
+            line += "\t\(query)"
+        }
+        guard !GopherAddress.hasForbiddenCharacters(line) else { throw GopherError.invalidAddress }
+        return Data((line + "\r\n").utf8)
+    }
 }
 
 /// Owns one NWConnection for the duration of a fetch. All state is
 /// confined to `queue`; the continuation is resumed exactly once.
 private final class Session: @unchecked Sendable {
     private let address: GopherAddress
+    private let request: Data
     private let queue = DispatchQueue(label: "warren.gopher.session")
     private var connection: NWConnection?
     private var continuation: CheckedContinuation<Data, Error>?
@@ -51,8 +64,9 @@ private final class Session: @unchecked Sendable {
     /// Wi-Fi or a VPN is still joining) before giving up.
     private static let offlineGrace: TimeInterval = 3
 
-    init(address: GopherAddress) {
+    init(address: GopherAddress, request: Data) {
         self.address = address
+        self.request = request
     }
 
     func start(continuation: CheckedContinuation<Data, Error>) {
@@ -146,12 +160,7 @@ private final class Session: @unchecked Sendable {
     }
 
     private func sendRequest() {
-        var request = address.selector
-        if let query = address.searchQuery, !query.isEmpty {
-            request += "\t\(query)"
-        }
-        request += "\r\n"
-        connection?.send(content: Data(request.utf8), completion: .contentProcessed { [weak self] error in
+        connection?.send(content: request, completion: .contentProcessed { [weak self] error in
             if let error {
                 self?.finish(.failure(GopherError.connectionFailed(error.localizedDescription)))
             } else {

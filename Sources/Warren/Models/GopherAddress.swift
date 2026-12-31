@@ -93,7 +93,8 @@ struct GopherAddress: Hashable {
     }
 
     /// Parses user input: a gopher:// URL, a bare host, `host:port`, or
-    /// `host/1/some/selector`. Returns nil for input with no usable host.
+    /// `host/1/some/selector`. Returns nil for input with no usable host, or
+    /// with line breaks in the selector or search words.
     static func parse(_ input: String) -> GopherAddress? {
         var text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }
@@ -150,6 +151,15 @@ struct GopherAddress: Hashable {
             rawSelector = String(rawSelector[..<tab])
         }
         address.selector = rawSelector.removingPercentEncoding ?? rawSelector
+        guard !hasForbiddenCharacters(address.selector),
+              !hasForbiddenCharacters(address.searchQuery ?? "") else { return nil }
         return address
+    }
+
+    /// A request is one line, so RFC 1436 allows no carriage return, line
+    /// feed or NUL in it. With one, an address could send text of its own
+    /// to any server. Checks scalars, since "\r\n" is a single Character.
+    static func hasForbiddenCharacters(_ s: String) -> Bool {
+        s.unicodeScalars.contains { $0 == "\r" || $0 == "\n" || $0 == "\0" }
     }
 }

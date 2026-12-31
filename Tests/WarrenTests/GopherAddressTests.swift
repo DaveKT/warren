@@ -37,4 +37,20 @@ final class GopherAddressTests: XCTestCase {
     func testDoesNotDoubleBrackets() {
         XCTAssertEqual(GopherAddress(host: "[::1]").urlString, "gopher://[::1]/1")
     }
+
+    // MARK: Line breaks (issue #22)
+
+    func testRefusesLineBreaksAndNUL() {
+        for code in ["%0D%0A", "%0d%0a", "%0A", "%0a", "%0D", "%0d", "%00"] {
+            XCTAssertNil(GopherAddress.parse("gopher://example.com/0/first\(code)second"), code)
+            XCTAssertNil(GopherAddress.parse("gopher://example.com/7/search%09one\(code)two"), code)
+        }
+        XCTAssertNil(GopherAddress.parse("example.com/0/first\r\nsecond"))
+    }
+
+    func testStillParsesASearch() {
+        let address = GopherAddress.parse("gopher://example.com/7/search%09two%20words")
+        XCTAssertEqual(address?.selector, "/search")
+        XCTAssertEqual(address?.searchQuery, "two words")
+    }
 }

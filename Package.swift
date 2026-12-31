@@ -26,6 +26,11 @@ let package = Package(
                     "-Xlinker", "-rpath", "-Xlinker", "@loader_path",
                 ])
             ]
-        )
+        ),
+        .testTarget(
+            name: "WarrenTests",
+            dependencies: ["Warren"],
+            path: "Tests/WarrenTests"
+        ),
     ]
 )

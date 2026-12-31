@@ -54,12 +54,9 @@ final class SessionStore: ObservableObject {
     private let fileURL: URL
     private var terminateObserver: NSObjectProtocol?
 
-    init() {
-        let support = FileManager.default.urls(
-            for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let dir = support.appendingPathComponent("Warren", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        fileURL = dir.appendingPathComponent("session.json")
+    init(folder: URL = DataFolder.standard) {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        fileURL = folder.appendingPathComponent("session.json")
         load()
         terminateObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification, object: nil, queue: .main
@@ -108,6 +105,21 @@ final class SessionStore: ObservableObject {
         for _ in remaining { openNewWindow() }
     }
 
+    /// Clear History: takes the cleared pages out of every window, the saved
+    /// session, and its windows still waiting to open.
+    func forget(_ cleared: ClearedHistory) {
+        for store in liveStores { store.forget(cleared) }
+        lastSession = lastSession?.removing(cleared)
+        pendingWindows = SessionSnapshot(windows: pendingWindows).removing(cleared)?.windows ?? []
+
+        // The file stays after its session is reopened, until the next quit.
+        if case .everything = cleared {
+            try? FileManager.default.removeItem(at: fileURL)
+        } else if let saved = readFile() {
+            write(saved.removing(cleared))
+        }
+    }
+
     private var liveStores: [BrowserStore] {
         windows.compactMap(\.store)
     }
@@ -115,10 +127,25 @@ final class SessionStore: ObservableObject {
     // MARK: - Persistence
 
     private func load() {
-        guard let data = try? Data(contentsOf: fileURL),
-              let session = try? JSONDecoder().decode(SessionSnapshot.self, from: data),
-              !session.windows.isEmpty else { return }
+        guard let session = readFile(), !session.windows.isEmpty else { return }
         lastSession = session
+    }
+
+    private func readFile() -> SessionSnapshot? {
+        (try? Data(contentsOf: fileURL)).flatMap { try? JSONDecoder().decode(SessionSnapshot.self, from: $0) }
+    }
+
+    /// Saves a session, or removes the file when there's nothing in it.
+    private func write(_ session: SessionSnapshot?) {
+        guard let session else {
+            try? FileManager.default.removeItem(at: fileURL)
+            return
+        }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted]
+        if let data = try? encoder.encode(session) {
+            try? data.write(to: fileURL, options: .atomic)
+        }
     }
 
     private func save() {
@@ -134,14 +161,10 @@ final class SessionStore: ObservableObject {
         if session.windows.isEmpty {
             // Quitting with nothing open keeps a session that was never
             // reopened, so a quick launch-and-quit doesn't lose it.
-            if lastSession == nil { try? FileManager.default.removeItem(at: fileURL) }
+            if lastSession == nil { write(nil) }
             return
         }
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted]
-        if let data = try? encoder.encode(session) {
-            try? data.write(to: fileURL, options: .atomic)
-        }
+        write(session)
     }
 }
 

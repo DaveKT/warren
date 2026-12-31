@@ -31,14 +31,16 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundleIdentifier</key>      <string>app.warren1436.Warren</string>
     <key>CFBundleExecutable</key>      <string>Warren</string>
     <key>CFBundlePackageType</key>     <string>APPL</string>
-    <key>CFBundleShortVersionString</key> <string>1.0</string>
-    <key>CFBundleVersion</key>         <string>11</string>
+    <key>CFBundleShortVersionString</key> <string>1.0.1</string>
+    <key>CFBundleVersion</key>         <string>12</string>
     <key>CFBundleIconFile</key>        <string>AppIcon</string>
     <key>LSMinimumSystemVersion</key>  <string>14.0</string>
     <key>LSApplicationCategoryType</key> <string>public.app-category.utilities</string>
     <key>NSPrincipalClass</key>        <string>NSApplication</string>
     <key>NSHighResolutionCapable</key> <true/>
     <key>NSSupportsAutomaticTermination</key> <false/>
+    <!-- Mark downloads as coming from the internet, so Gatekeeper checks them. -->
+    <key>LSFileQuarantineEnabled</key> <true/>
     <key>CFBundleURLTypes</key>
     <array>
         <dict>

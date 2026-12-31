@@ -10,6 +10,21 @@ struct SearchPrompt: Identifiable {
     var itemTitle: String
 }
 
+/// A file being saved to disk.
+struct Download: Identifiable {
+    let id = UUID()
+    let name: String
+    var received: Int64 = 0
+    var task: Task<Void, Never>?
+
+    /// "Downloading name… 12.3 MB". Gopher doesn't send a file's size, so
+    /// there's no telling how much is left.
+    var status: String {
+        let size = received > 0 ? " " + ByteCountFormatter.string(fromByteCount: received, countStyle: .file) : ""
+        return "Downloading \(name)…\(size)"
+    }
+}
+
 /// A tab closed in this session, kept so it can be reopened with its
 /// history and cached pages intact. Also serves as the undo target, so
 /// its undo action can be dropped when it ages out of the list.
@@ -160,6 +175,27 @@ final class BrowserStore: ObservableObject {
         undoManager?.setActionName("Close Tab")
     }
 
+    /// Clear History: takes the cleared pages out of this window's tabs, and
+    /// drops closed tabs that would reopen on one.
+    func forget(_ cleared: ClearedHistory) {
+        objectWillChange.send() // for the Back and Forward buttons
+        for tab in tabs { tab.forget(cleared) }
+
+        var kept: [ClosedTab] = []
+        for entry in closedTabs {
+            let tab = entry.tab
+            let showsCleared = tab.isOnPage
+                && tab.currentAddress.map { cleared.contains($0.urlString) } ?? false
+            if !showsCleared { tab.forget(cleared) }
+            if showsCleared || tab.history.isEmpty {
+                removeUndoActions(for: entry, tab)
+            } else {
+                kept.append(entry)
+            }
+        }
+        closedTabs = kept
+    }
+
     private func removeUndoActions(for targets: AnyObject...) {
         guard let undoManager else { return }
         if undoManager.groupingLevel == 0 {
@@ -300,7 +336,7 @@ final class BrowserStore: ObservableObject {
         case .telnet, .tn3270:
             openTelnet(address)
         case .html:
-            if openExternalURL(from: address) { return }
+            if openExternalURL(from: address, title: item.display, inNewTab: inNewTab) { return }
             open(address, title: item.display, inNewTab: inNewTab)
         case .search, .csoServer:
             searchPrompt = SearchPrompt(address: address, itemTitle: item.display)
@@ -331,7 +367,7 @@ final class BrowserStore: ObservableObject {
                 openTelnet(address)
                 return
             }
-            if type == .html, openExternalURL(from: address) { return }
+            if type == .html, openExternalURL(from: address, title: title, inNewTab: inNewTab) { return }
         }
 
         let tab: BrowserTab
@@ -357,7 +393,7 @@ final class BrowserStore: ObservableObject {
         tab.historyIndex = tab.history.count - 1
 
         historyStore?.record(address: address, title: title ?? address.displayString)
-        load(tab: tab, address: address, cacheInto: tab.historyIndex)
+        load(tab: tab, address: address)
     }
 
     func submitSearch(query: String) {
@@ -397,15 +433,31 @@ final class BrowserStore: ObservableObject {
             return
         }
         guard let address = tab.currentAddress else { return }
-        load(tab: tab, address: address, cacheInto: tab.historyIndex)
+        load(tab: tab, address: address)
+    }
+
+    /// Stop (⌘.): a page that hasn't arrived leaves the tab on its address
+    /// with a note in place of the page. A page being reloaded stays up.
+    func stopLoading() {
+        guard let tab = selectedTab, tab.isLoading else { return }
+        cancelLoad(of: tab)
+        guard tab.history.indices.contains(tab.historyIndex) else { return }
+        let entry = tab.history[tab.historyIndex]
+        // Reload also works from Home (Go → Home), which isn't the page.
+        if entry.content != nil, !tab.isShowingHome { return }
+        tab.title = entry.title
+        // Both belong to a page that isn't there. The offset was recorded
+        // from the page before, which stays up during a load.
+        tab.pendingScrollRestore = nil
+        tab.scrollOffsets[tab.historyIndex] = nil
+        tab.content = .stopped
     }
 
     func goHome() {
         guard let tab = selectedTab else { return }
         swipe.capturePage(of: tab)
         closeImage(in: tab)
-        tab.loadGeneration += 1
-        tab.isLoading = false
+        cancelLoad(of: tab)
         tab.content = .home
         tab.title = "New Tab"
         addressBarText = ""
@@ -414,8 +466,7 @@ final class BrowserStore: ObservableObject {
     private func showHistoryEntry(_ tab: BrowserTab) {
         // Back from the first page of a tab that started on Home.
         guard tab.history.indices.contains(tab.historyIndex) else {
-            tab.loadGeneration += 1 // invalidate any in-flight load
-            tab.isLoading = false
+            cancelLoad(of: tab)
             tab.content = .home
             tab.title = "New Tab"
             addressBarText = ""
@@ -427,11 +478,10 @@ final class BrowserStore: ObservableObject {
         tab.title = entry.title
         tab.pendingScrollRestore = tab.scrollOffsets[tab.historyIndex]
         if let cached = entry.content {
-            tab.loadGeneration += 1 // invalidate any in-flight load
-            tab.isLoading = false
+            cancelLoad(of: tab)
             tab.content = cached
         } else {
-            load(tab: tab, address: entry.address, cacheInto: tab.historyIndex)
+            load(tab: tab, address: entry.address)
         }
     }
 
@@ -507,7 +557,18 @@ final class BrowserStore: ObservableObject {
 
     // MARK: - Loading
 
-    private func load(tab: BrowserTab, address: GopherAddress, cacheInto historyIndex: Int) {
+    /// Drops the tab's load, if there is one, and closes its connection.
+    private func cancelLoad(of tab: BrowserTab) {
+        tab.loadGeneration += 1
+        tab.loadTask?.cancel()
+        tab.loadTask = nil
+        guard tab.isLoading else { return }
+        tab.isLoading = false
+        statusMessage = ""
+    }
+
+    private func load(tab: BrowserTab, address: GopherAddress) {
+        tab.loadTask?.cancel()
         tab.loadGeneration += 1
         let generation = tab.loadGeneration
         tab.isLoading = true
@@ -516,7 +577,7 @@ final class BrowserStore: ObservableObject {
         }
         statusMessage = "Connecting to \(address.host)…"
 
-        Task {
+        tab.loadTask = Task {
             let content: TabContent
             var pageTitle: String? = nil
             do {
@@ -539,12 +600,15 @@ final class BrowserStore: ObservableObject {
             }
 
             guard tab.loadGeneration == generation else { return } // superseded
+            tab.loadTask = nil
             tab.isLoading = false
             tab.content = content
             if let pageTitle { tab.title = pageTitle }
-            if tab.history.indices.contains(historyIndex) {
-                tab.history[historyIndex].content = content
-                if let pageTitle { tab.history[historyIndex].title = pageTitle }
+            // Still the current entry, or the load would have been
+            // superseded, but clearing history can have moved it.
+            if tab.history.indices.contains(tab.historyIndex) {
+                tab.history[tab.historyIndex].content = content
+                if let pageTitle { tab.history[tab.historyIndex].title = pageTitle }
             }
             if let pageTitle {
                 historyStore?.updateTitle(for: address, title: pageTitle)
@@ -564,25 +628,72 @@ final class BrowserStore: ObservableObject {
     // MARK: - Special item types
 
     private func openTelnet(_ address: GopherAddress) {
-        // RFC 1436 type 8/T: the selector, if present, is the login account.
-        var s = "telnet://"
-        if !address.selector.isEmpty { s += "\(address.selector)@" }
-        s += "\(address.host):\(address.port)"
-        if let url = URL(string: s) {
-            NSWorkspace.shared.open(url)
+        guard let url = Self.telnetURL(for: address) else {
+            statusMessage = "Not a valid telnet address."
+            return
         }
+        askToOpen(url)
     }
 
-    /// For type h items whose selector is "URL:http://...": open externally.
-    private func openExternalURL(from address: GopherAddress) -> Bool {
-        guard address.selector.uppercased().hasPrefix("URL:") else { return false }
+    /// RFC 1436 type 8/T: the selector, if present, is the login account.
+    static func telnetURL(for address: GopherAddress) -> URL? {
+        var s = "telnet://"
+        if !address.selector.isEmpty { s += "\(address.selector)@" }
+        s += "\(address.urlHost):\(address.port)"
+        return URL(string: s)
+    }
+
+    /// For type h items whose selector is "URL:http://...". Returns false
+    /// when the selector isn't a link after all, so it's fetched as a page.
+    private func openExternalURL(from address: GopherAddress, title: String?, inNewTab: Bool) -> Bool {
+        guard Self.holdsLink(address) else { return false }
         let raw = String(address.selector.dropFirst(4))
-        guard let url = URL(string: raw), url.scheme != nil else { return false }
-        NSWorkspace.shared.open(url)
+        guard let url = URL(string: raw), let scheme = url.scheme else { return false }
+        switch LinkPolicy(scheme: scheme) {
+        case .open:
+            NSWorkspace.shared.open(url)
+        case .openInWarren:
+            // Without the slashes, parse would take the scheme for a host.
+            // A link to another link is refused: a server could nest
+            // thousands, and following them all would crash Warren.
+            if raw.lowercased().hasPrefix("gopher://"), let target = GopherAddress.parse(raw),
+               !(target.type == .html && Self.holdsLink(target)) {
+                open(target, title: title, inNewTab: inNewTab)
+            } else {
+                statusMessage = "Not a valid Gopher address."
+            }
+        case .askFirst:
+            askToOpen(url)
+        case .never:
+            statusMessage = "Warren doesn't open \(scheme.lowercased()): links."
+        }
         return true
     }
 
+    /// The selector is a link ("URL:…") rather than a page on the server.
+    private static func holdsLink(_ address: GopherAddress) -> Bool {
+        address.selector.uppercased().hasPrefix("URL:")
+    }
+
+    /// Shows the whole address before handing it to another app.
+    private func askToOpen(_ url: URL) {
+        guard NSWorkspace.shared.urlForApplication(toOpen: url) != nil else {
+            statusMessage = "No app on this Mac opens \(url.scheme ?? "these"): links."
+            return
+        }
+        // Not during the click on the link: macOS holds back the keyboard
+        // until the click is done with, so Return and Esc wouldn't work.
+        RunLoop.main.perform {
+            MainActor.assumeIsolated {
+                if LinkAlert.confirms(url) { NSWorkspace.shared.open(url) }
+            }
+        }
+    }
+
     // MARK: - Downloads
+
+    /// Downloads in progress, oldest first.
+    @Published private(set) var downloads: [Download] = []
 
     /// Asks where to save an item, then fetches it. `title` is its menu
     /// text, if it came from a menu.
@@ -595,16 +706,40 @@ final class BrowserStore: ObservableObject {
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return }
 
-        statusMessage = "Downloading \(name)…"
-        Task {
+        startDownload(address, to: url)
+    }
+
+    /// Fetches a file straight to disk, showing its progress in the status
+    /// bar. Closing the window doesn't end it.
+    func startDownload(_ address: GopherAddress, to url: URL) {
+        var download = Download(name: url.lastPathComponent)
+        let id = download.id
+        statusMessage = ""
+        download.task = Task {
+            var message: String
             do {
-                let data = try await GopherClient.fetch(address)
-                try data.write(to: url)
-                statusMessage = "Saved \(url.lastPathComponent)."
+                try await GopherClient.download(address, to: url) { received in
+                    Task { @MainActor in self.updateDownload(id, received: received) }
+                }
+                message = "Saved \(url.lastPathComponent)."
+            } catch is CancellationError {
+                message = "Download cancelled."
             } catch {
-                statusMessage = "Download failed: \(error.localizedDescription)"
+                message = "Download failed: \(error.localizedDescription)"
             }
+            downloads.removeAll { $0.id == id }
+            statusMessage = message
         }
+        downloads.append(download)
+    }
+
+    func cancelDownload(_ id: Download.ID) {
+        downloads.first { $0.id == id }?.task?.cancel()
+    }
+
+    private func updateDownload(_ id: Download.ID, received: Int64) {
+        guard let index = downloads.firstIndex(where: { $0.id == id }) else { return } // finished
+        downloads[index].received = received
     }
 
     private func sanitizeFilename(_ name: String) -> String {

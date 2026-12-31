@@ -36,7 +36,19 @@ enum PageExporter {
         panel.isExtensionHidden = false // show the whole file name
         panel.nameFieldStringValue = suggestedName(for: tab, format: format)
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        try? rendered.data(using: .utf8)?.write(to: url, options: .atomic)
+        do {
+            try write(rendered, to: url)
+        } catch {
+            let alert = NSAlert()
+            alert.messageText = "The page couldn't be saved."
+            alert.informativeText = error.localizedDescription
+            alert.alertStyle = .warning
+            alert.runModal()
+        }
+    }
+
+    static func write(_ rendered: String, to url: URL) throws {
+        try Data(rendered.utf8).write(to: url, options: .atomic)
     }
 
     static func canExport(_ content: TabContent) -> Bool {
@@ -66,7 +78,10 @@ enum PageExporter {
     private static func markdownHeader(title: String, address: GopherAddress?) -> String {
         var s = "# \(title)\n\n"
         if let address {
-            s += "Source: <\(address.urlString)>\n\n"
+            // Markdown readers differ on "&amp;" inside <…>. In a Gopher
+            // address %26 means the same as "&", so it's safe in all of them.
+            let source = linkDestination(address.urlString).replacingOccurrences(of: "&", with: "%26")
+            s += "Source: <\(source)>\n\n"
         }
         return s
     }
@@ -83,7 +98,11 @@ enum PageExporter {
             default:
                 let display = stripIcons(item.display).trimmingCharacters(in: .whitespaces)
                 var line = "[\(item.type?.label ?? String(item.typeChar))] \(display)"
-                if let target = linkTarget(for: item) { line += "  <\(target)>" }
+                switch linkTarget(for: item) {
+                case .link(let address): line += "  <\(linkDestination(address))>"
+                case .text(let address): line += "  \(address)"
+                case nil: break
+                }
                 lines.append(line)
             }
         }
@@ -148,10 +167,11 @@ enum PageExporter {
             default:
                 let display = stripIcons(item.display).trimmingCharacters(in: .whitespaces)
                 let label = escapeMarkdown(display.isEmpty ? "link" : display)
-                if let target = linkTarget(for: item) {
-                    append("- [\(label)](\(target)) *(\(item.type?.label ?? String(item.typeChar)))*")
-                } else {
-                    append("- \(label)")
+                let kind = "*(\(item.type?.label ?? String(item.typeChar)))*"
+                switch linkTarget(for: item) {
+                case .link(let address): append("- [\(label)](\(markdownDestination(address))) \(kind)")
+                case .text(let address): append("- \(label): \(escapeMarkdown(address)) \(kind)")
+                case nil: append("- \(label)")
                 }
             }
         }
@@ -159,14 +179,46 @@ enum PageExporter {
             + out.joined(separator: "\n") + "\n"
     }
 
+    private enum LinkTarget {
+        case link(String)
+        /// An address Warren wouldn't open without asking, so the saved
+        /// file shows it but doesn't link to it.
+        case text(String)
+    }
+
     /// The URL a menu item should link to. Type h items carrying a
     /// `URL:` selector link to the real target, not a synthetic gopher URL.
-    private static func linkTarget(for item: GopherItem) -> String? {
+    private static func linkTarget(for item: GopherItem) -> LinkTarget? {
         if item.type == .html, item.selector.uppercased().hasPrefix("URL:") {
             let raw = String(item.selector.dropFirst(4))
-            if let url = URL(string: raw), url.scheme != nil { return raw }
+            if let scheme = URL(string: raw)?.scheme {
+                switch LinkPolicy(scheme: scheme) {
+                case .open, .openInWarren: return .link(raw)
+                case .askFirst, .never: return .text(raw)
+                }
+            }
         }
-        return item.address?.urlString
+        return (item.address?.urlString).map(LinkTarget.link)
+    }
+
+    /// An address made safe to write as `[label](address)` or `<address>`:
+    /// the characters that would end it early are percent-encoded.
+    static func linkDestination(_ address: String) -> String {
+        var out = String.UnicodeScalarView()
+        for scalar in address.unicodeScalars {
+            if scalar.value <= 0x20 || scalar.value == 0x7F || "()<>\\".unicodeScalars.contains(scalar) {
+                out.append(contentsOf: String(format: "%%%02X", scalar.value).unicodeScalars)
+            } else {
+                out.append(scalar)
+            }
+        }
+        return String(out)
+    }
+
+    /// For `[label](address)`, where Markdown also decodes HTML entities: an
+    /// address with "&#46;" in it would lead somewhere else than on the page.
+    private static func markdownDestination(_ address: String) -> String {
+        linkDestination(address).replacingOccurrences(of: "&", with: "&amp;")
     }
 
     /// Removes Private Use Area glyphs (Nerd Font icons and the like)

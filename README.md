@@ -30,10 +30,14 @@ directly — no Gatekeeper workarounds needed.
   - `3` error lines
   - `4`/`5`/`6`/`9` binary types (BinHex, DOS, uuencoded, binary → download)
   - `7` index-search servers (query prompt, TAB-separated search string)
-  - `8`/`T` telnet / tn3270 (handed to the system `telnet://` handler)
+  - `8`/`T` telnet / tn3270 (handed to the system `telnet://` handler,
+    after asking)
   - `g`/`I` images shown in a lightbox over the page (animated GIFs play)
   - Plus the de facto extensions `i` (info), `h` (HTML/`URL:` links opened
     in your web browser), `s` (sound), `p` (PNG), `d` (document)
+- **Careful with links** — web and mail links open right away; links to
+  other apps show their address and ask first, and `file:`, `smb:`,
+  `cifs:`, `afp:`, `nfs:`, `vnc:` and `ssh:` links never open
 - **Tabs** — ⌘T new tab, ⌘W close tab, per-tab history; drag tabs to
   reorder them, ⌃⇥ / ⌃⇧⇥ cycle through tabs. ⌘Z (or ⇧⌘T) reopens a
   closed tab with its history intact — the last 20 per window, for the
@@ -42,13 +46,15 @@ directly — no Gatekeeper workarounds needed.
   the bottom of the window
 - **Downloads** — binary files and documents open a save dialog with the
   file's own name, even when the server's menu line adds its date and
-  size; right-click → Download Linked File… saves any link
+  size; right-click → Download Linked File… saves any link. Files of any
+  size are written to disk as they arrive, with progress and a Cancel
+  button in the status bar
 - **Select and copy** — select any span of page text, across lines and
   links, and copy it as plain text with ⌘C. On menus, paragraphs the
   server sent as hard-wrapped lines are rejoined (ASCII art, lists, and
   links keep their line breaks); right-click → Copy as Shown copies the
   lines exactly
-- **Back / Forward / Reload** — ⌘[ , ⌘] , ⌘R, with instant cached history.
+- **Back / Forward / Reload / Stop** — ⌘[ , ⌘] , ⌘R , ⌘. , with instant cached history.
   In a tab that started on the home page, Back from the first page
   returns there
 - **Swipe between pages** — swipe sideways with two fingers on the
@@ -76,7 +82,8 @@ directly — no Gatekeeper workarounds needed.
 - **History** — every visit recorded to
   `~/Library/Application Support/Warren/history.json`; History menu with
   recent pages, ⌘Y manager with search and per-item removal, and
-  clear-by-age (past hour / 4 hours / day / all)
+  clear-by-age (past hour / 4 hours / day / all), which also cleans the
+  tabs' back/forward lists, closed tabs and the saved session
 - **Restore Last Session** — History → Reopen All Windows from Last
   Session brings back the windows and tabs open at the last quit, with
   their back/forward history and window positions; Settings → General
@@ -134,6 +141,8 @@ a debug build by hand, put `.build/debug/Warren` and
 `.build/debug/Sparkle.framework` in an app bundle (as `build-app.sh` does)
 and open that.
 
+`swift test` runs the unit tests.
+
 ## Releasing
 
 1. Bump `CFBundleShortVersionString` and `CFBundleVersion` in
@@ -182,6 +191,7 @@ up: without it, installed copies can't be sent updates.
   AppKit outline view (`BookmarkOutline`) for drag and drop
 - `Sources/Warren/Export` — TXT/Markdown page export
 - `Sources/Warren/Updates` — automatic updates (Sparkle)
+- `Tests/WarrenTests` — unit tests for everything without an interface
 - `Scripts` — app-bundle assembly, release DMG packaging, the update
   feed (`appcast.xml`), and the website's pages (`build-site.py`)
 - `site` — the website ([warren1436.app](https://warren1436.app)), published to GitHub Pages whenever it changes on

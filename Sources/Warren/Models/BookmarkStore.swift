@@ -25,7 +25,10 @@ struct BookmarkNode: Identifiable, Codable, Hashable {
 final class BookmarkStore: ObservableObject {
     @Published private(set) var root: [BookmarkNode] = []
 
-    private let fileURL: URL
+    private var file: DataFile
+
+    /// Set when the bookmarks file couldn't be read, until the user is told.
+    private var damagedFile: DamagedFile?
 
     /// On-disk format, versioned so the CLI and future migrations have
     /// a stable contract. Version 1 was a flat `[Bookmark]` array.
@@ -40,22 +43,32 @@ final class BookmarkStore: ObservableObject {
         var urlString: String
     }
 
-    init() {
-        let support = FileManager.default.urls(
-            for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let dir = support.appendingPathComponent("Warren", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        fileURL = dir.appendingPathComponent("bookmarks.json")
+    init(folder: URL = DataFolder.standard) {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        file = DataFile(url: folder.appendingPathComponent("bookmarks.json"))
         load()
-        if root.isEmpty { root = Self.starterBookmarks }
+    }
+
+    func takeDamagedFile() -> DamagedFile? {
+        defer { damagedFile = nil }
+        return damagedFile
     }
 
     // MARK: - Queries
 
     func contains(_ address: GopherAddress) -> Bool {
         let url = address.urlString
-        return firstNode(in: root) { $0.urlString == url } != nil
+        return firstNode(in: root) { Self.isBookmark($0, for: url) } != nil
     }
+
+    /// Warren 1.0 saved some addresses in another form (IPv6 without its
+    /// brackets), so compare them as they're written now.
+    private static func isBookmark(_ node: BookmarkNode, for url: String) -> Bool {
+        node.urlString == url || node.address?.urlString == url
+    }
+
+    /// Folders alone don't count.
+    var hasBookmarks: Bool { firstNode(in: root) { !$0.isFolder } != nil }
 
     func node(withID id: UUID) -> BookmarkNode? {
         firstNode(in: root) { $0.id == id }
@@ -95,13 +108,20 @@ final class BookmarkStore: ObservableObject {
         perform(.insert([Placement(node: node, folderID: folderID, index: .max)]), named: name, undo: undo)
     }
 
+    /// Settings → General, for someone who removed them all.
+    func restoreStarterBookmarks(undo: UndoManager?) {
+        guard !hasBookmarks else { return }
+        let placements = Self.starterBookmarks.map { Placement(node: $0, folderID: nil, index: .max) }
+        perform(.insert(placements), named: "Restore Starter Bookmarks", undo: undo)
+    }
+
     func remove(ids: Set<UUID>, undo: UndoManager?) {
         perform(.remove(ids), named: "Remove \(kind(of: ids))", undo: undo)
     }
 
     func remove(address: GopherAddress, undo: UndoManager?) {
         let url = address.urlString
-        remove(ids: Set(allNodes(in: root).filter { $0.urlString == url }.map(\.id)), undo: undo)
+        remove(ids: Set(allNodes(in: root).filter { Self.isBookmark($0, for: url) }.map(\.id)), undo: undo)
     }
 
     func rename(id: UUID, to title: String, undo: UndoManager?) {
@@ -324,14 +344,24 @@ final class BookmarkStore: ObservableObject {
     // MARK: - Persistence
 
     private func load() {
-        guard let data = try? Data(contentsOf: fileURL) else { return }
-        let decoder = JSONDecoder()
-        if let file = try? decoder.decode(BookmarkFile.self, from: data) {
-            root = file.items
-        } else if let legacy = try? decoder.decode([LegacyBookmark].self, from: data) {
+        var isLegacy = false
+        let contents = file.read { data -> [BookmarkNode]? in
+            let decoder = JSONDecoder()
+            if let file = try? decoder.decode(BookmarkFile.self, from: data) { return file.items }
+            guard let legacy = try? decoder.decode([LegacyBookmark].self, from: data) else { return nil }
             // Version 1 flat list: lift into root-level bookmark nodes.
-            root = legacy.map { BookmarkNode(id: $0.id, title: $0.title, urlString: $0.urlString) }
-            save()
+            isLegacy = true
+            return legacy.map { BookmarkNode(id: $0.id, title: $0.title, urlString: $0.urlString) }
+        }
+        switch contents {
+        case .missing:
+            root = Self.starterBookmarks
+        case .read(let nodes):
+            root = nodes // even when empty: the user removed them all
+            if isLegacy { save() }
+        case .damaged(let damaged):
+            root = Self.starterBookmarks
+            damagedFile = damaged
         }
     }
 
@@ -339,7 +369,7 @@ final class BookmarkStore: ObservableObject {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         if let data = try? encoder.encode(BookmarkFile(version: 2, items: root)) {
-            try? data.write(to: fileURL, options: .atomic)
+            file.write(data)
         }
     }
 

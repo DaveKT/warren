@@ -15,16 +15,20 @@ final class HistoryStore: ObservableObject {
     /// Newest first.
     @Published private(set) var items: [HistoryItem] = []
 
-    private let fileURL: URL
+    private var file: DataFile
+    /// Set when the history file couldn't be read, until the user is told.
+    private var damagedFile: DamagedFile?
     private let maxItems = 5000
 
-    init() {
-        let support = FileManager.default.urls(
-            for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let dir = support.appendingPathComponent("Warren", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        fileURL = dir.appendingPathComponent("history.json")
+    init(folder: URL = DataFolder.standard) {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        file = DataFile(url: folder.appendingPathComponent("history.json"))
         load()
+    }
+
+    func takeDamagedFile() -> DamagedFile? {
+        defer { damagedFile = nil }
+        return damagedFile
     }
 
     /// Records a visit. A repeat of the most recent URL refreshes it in
@@ -78,9 +82,13 @@ final class HistoryStore: ObservableObject {
         }
     }
 
+    /// Told what each clear removed, so other places can forget it too.
+    var onClear: ((ClearedHistory) -> Void)?
+
     /// Removes visits made within the range (browser-style "clear the
     /// past hour"), or everything for `.all`.
     func clear(_ range: ClearRange) {
+        let before = items
         if let interval = range.interval {
             let cutoff = Date().addingTimeInterval(-interval)
             items.removeAll { $0.visitedAt >= cutoff }
@@ -88,6 +96,12 @@ final class HistoryStore: ObservableObject {
             items.removeAll()
         }
         save()
+        if range == .all {
+            onClear?(.everything)
+        } else {
+            let remaining = Set(items.map(\.id))
+            onClear?(ClearedHistory(removed: before.filter { !remaining.contains($0.id) }, remaining: items))
+        }
     }
 
     /// `.all` is irreversible enough to deserve a confirmation.
@@ -98,7 +112,8 @@ final class HistoryStore: ObservableObject {
         }
         let alert = NSAlert()
         alert.messageText = "Clear all history?"
-        alert.informativeText = "This removes every recorded visit and cannot be undone."
+        alert.informativeText = "This removes every recorded visit, the pages behind Back and Forward, "
+            + "closed tabs, and the saved session. Open pages stay open. This cannot be undone."
         alert.alertStyle = .warning
         alert.addButton(withTitle: "Clear All History")
         alert.addButton(withTitle: "Cancel")
@@ -117,10 +132,13 @@ final class HistoryStore: ObservableObject {
     }
 
     private func load() {
-        guard let data = try? Data(contentsOf: fileURL) else { return }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        items = (try? decoder.decode([HistoryItem].self, from: data)) ?? []
+        switch file.read({ try? decoder.decode([HistoryItem].self, from: $0) }) {
+        case .missing: break
+        case .read(let saved): items = saved
+        case .damaged(let damaged): damagedFile = damaged
+        }
     }
 
     private func save() {
@@ -128,7 +146,7 @@ final class HistoryStore: ObservableObject {
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         if let data = try? encoder.encode(items) {
-            try? data.write(to: fileURL, options: .atomic)
+            file.write(data)
         }
     }
 }

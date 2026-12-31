@@ -1,4 +1,5 @@
 import Foundation
+import Network
 
 /// A fully qualified location in Gopherspace: host, port, item type,
 /// selector string, and (for type 7 items) an optional search query.
@@ -15,13 +16,19 @@ struct GopherAddress: Hashable {
     /// Canonical gopher:// URL string (RFC 4266). The selector is
     /// percent-encoded; a search query is appended after an encoded tab (%09).
     var urlString: String {
-        var s = "gopher://\(host)"
+        var s = "gopher://" + urlHost
         if port != 70 { s += ":\(port)" }
         s += "/\(typeChar)\(Self.encodeSelector(selector))"
         if let q = searchQuery, !q.isEmpty {
             s += "%09\(Self.encodeSelector(q))"
         }
         return s
+    }
+
+    /// The host as written in a URL. An IPv6 address needs brackets, or its
+    /// colons read as a port's.
+    var urlHost: String {
+        host.contains(":") && !host.hasPrefix("[") ? "[\(host)]" : host
     }
 
     /// Human-friendly display string for the address bar.
@@ -90,7 +97,8 @@ struct GopherAddress: Hashable {
     }
 
     /// Parses user input: a gopher:// URL, a bare host, `host:port`, or
-    /// `host/1/some/selector`. Returns nil for input with no usable host.
+    /// `host/1/some/selector`. Returns nil for input with no usable host, or
+    /// with line breaks in the selector or search words.
     static func parse(_ input: String) -> GopherAddress? {
         var text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }
@@ -119,6 +127,9 @@ struct GopherAddress: Hashable {
                 let rest = authority[authority.index(after: close)...]
                 if rest.hasPrefix(":"), let p = UInt16(rest.dropFirst()) { port = p }
             }
+        } else if authority.contains(":"), IPv6Address(authority) != nil {
+            // An IPv6 address typed without brackets, or saved that way by
+            // Warren 1.0. All of it is the host.
         } else if let colon = authority.lastIndex(of: ":") {
             let portPart = authority[authority.index(after: colon)...]
             if let p = UInt16(portPart) {
@@ -144,6 +155,15 @@ struct GopherAddress: Hashable {
             rawSelector = String(rawSelector[..<tab])
         }
         address.selector = rawSelector.removingPercentEncoding ?? rawSelector
+        guard !hasForbiddenCharacters(address.selector),
+              !hasForbiddenCharacters(address.searchQuery ?? "") else { return nil }
         return address
+    }
+
+    /// A request is one line, so RFC 1436 allows no carriage return, line
+    /// feed or NUL in it. With one, an address could send text of its own
+    /// to any server. Checks scalars, since "\r\n" is a single Character.
+    static func hasForbiddenCharacters(_ s: String) -> Bool {
+        s.unicodeScalars.contains { $0 == "\r" || $0 == "\n" || $0 == "\0" }
     }
 }

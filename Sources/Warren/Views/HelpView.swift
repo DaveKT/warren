@@ -35,7 +35,8 @@ struct HelpView: View {
                     (or ⌘[ and ⌘]) to go back and forward — Warren remembers \
                     where you were scrolled on each page. In a tab that started \
                     on the home page, going back from the first page returns \
-                    there. ⌘R reloads. Hover over \
+                    there. ⌘R reloads, and ⌘. (or the ✕ button) stops a page \
+                    that's still loading. Hover over \
                     a link to see its type and address at the bottom of the \
                     window. Open links in a new tab with ⌘-click or from their \
                     right-click menu. Select any text on a page — across as many \
@@ -118,7 +119,9 @@ struct HelpView: View {
                     create folders, rename, and remove entries. Drag entries \
                     there to put them in any order, or onto a folder to move \
                     them into it. ⌘Z undoes any change to your bookmarks, \
-                    including removing one.
+                    including removing one. If you've removed them all, Settings \
+                    (⌘,) → General has a button that restores the ones Warren \
+                    came with.
                     """)
                 }
 
@@ -127,7 +130,9 @@ struct HelpView: View {
                     Warren records every page you visit. The History menu lists \
                     recent pages; ⌘Y opens the full history with search. You can \
                     remove individual visits, or clear the past hour, 4 hours, \
-                    day, or everything.
+                    day, or everything. Clearing also takes those pages out of \
+                    each tab's Back and Forward history, recently closed tabs, \
+                    and the saved session. Pages you have open stay open.
 
                     History → Reopen All Windows from Last Session brings back \
                     the windows and tabs that were open when Warren last quit, \
@@ -171,8 +176,10 @@ struct HelpView: View {
                     keeps ASCII art aligned, and preserves the page's source URL.
 
                     Clicking a document, archive, or other binary file asks where \
-                    to save it. To save any other link without opening it, \
-                    right-click it and choose Download Linked File….
+                    to save it. The bar at the bottom of the window shows how much \
+                    has arrived, with a button to cancel. To save any other link \
+                    without opening it, right-click it and choose Download Linked \
+                    File….
                     """)
                 }
 
@@ -203,6 +210,7 @@ struct HelpView: View {
                                 ("Esc", "Close image"),
                                 ("⌘]", "Forward"),
                                 ("⌘R", "Reload page"),
+                                ("⌘.", "Stop loading"),
                                 ("⇧⌘H", "Home"),
                             ])
                             shortcutGroup("Bookmarks & History", [
@@ -326,10 +334,10 @@ private struct HelpItemType: Identifiable {
         .init(type: .uuencoded, behavior: "Downloads (uuencoded file)"),
         .init(type: .sound, behavior: "Downloads the sound file"),
         .init(type: .document, behavior: "Downloads the document"),
-        .init(type: .html, behavior: "Opens web links in your browser"),
+        .init(type: .html, behavior: "Opens web links in your browser; asks before opening other apps"),
         .init(type: .csoServer, behavior: "Phone-book lookup — asks for a query"),
-        .init(type: .telnet, behavior: "Hands the session to your telnet app"),
-        .init(type: .tn3270, behavior: "Hands the session to your telnet app"),
+        .init(type: .telnet, behavior: "Asks, then hands the session to your telnet app"),
+        .init(type: .tn3270, behavior: "Asks, then hands the session to your telnet app"),
         .init(type: .redundant, behavior: "A mirror of the previous item"),
         .init(type: .error, behavior: "An error reported by the server"),
     ]

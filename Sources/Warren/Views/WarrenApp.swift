@@ -4,13 +4,21 @@ import SwiftUI
 struct WarrenApp: App {
     @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
     @StateObject private var bookmarks = BookmarkStore()
-    @StateObject private var history = HistoryStore()
-    @StateObject private var session = SessionStore()
+    @StateObject private var history: HistoryStore
+    @StateObject private var session: SessionStore
     @StateObject private var updater = AppUpdater()
+
+    init() {
+        let history = HistoryStore()
+        let session = SessionStore()
+        history.onClear = { [weak session] in session?.forget($0) }
+        _history = StateObject(wrappedValue: history)
+        _session = StateObject(wrappedValue: session)
+    }
 
     var body: some Scene {
         WindowGroup(id: BrowserWindow.sceneID) {
-            BrowserWindow(history: history, session: session)
+            BrowserWindow(history: history, bookmarks: bookmarks, session: session)
                 .environmentObject(bookmarks)
                 .environmentObject(history)
                 .frame(minWidth: 700, minHeight: 450)
@@ -29,6 +37,7 @@ struct WarrenApp: App {
         Settings {
             SettingsView()
                 .environmentObject(updater)
+                .environmentObject(bookmarks)
         }
 
         Window("Warren Help", id: "help") {
@@ -52,12 +61,16 @@ private struct BrowserWindow: View {
     static let sceneID = "browser"
 
     @StateObject private var store: BrowserStore
+    let history: HistoryStore
+    let bookmarks: BookmarkStore
     let session: SessionStore
     @Environment(\.undoManager) private var undoManager
     @Environment(\.openWindow) private var openWindow
 
-    init(history: HistoryStore, session: SessionStore) {
+    init(history: HistoryStore, bookmarks: BookmarkStore, session: SessionStore) {
         _store = StateObject(wrappedValue: BrowserStore(history: history))
+        self.history = history
+        self.bookmarks = bookmarks
         self.session = session
     }
 
@@ -72,10 +85,18 @@ private struct BrowserWindow: View {
             .onAppear {
                 store.undoManager = undoManager
                 session.register(store) { openWindow(id: Self.sceneID) }
+                // Wait a turn, so the window is there to show the alert on.
+                DispatchQueue.main.async { reportDamagedFiles() }
             }
             .onChange(of: undoManager) { store.undoManager = undoManager }
             // A link from another app opens in a new tab of this window.
             .onOpenURL { store.openExternal($0) }
+    }
+
+    /// The first window to appear says which files couldn't be read.
+    private func reportDamagedFiles() {
+        let files = [bookmarks.takeDamagedFile(), history.takeDamagedFile()].compactMap { $0 }
+        DamagedFileAlert.show(files, in: store.window)
     }
 }
 
@@ -146,6 +167,9 @@ private struct BrowserCommands: Commands {
             Button("Reload Page") { store?.reload() }
                 .keyboardShortcut("r", modifiers: .command)
                 .disabled(store?.selectedTab?.currentAddress == nil)
+            Button("Stop") { store?.stopLoading() }
+                .keyboardShortcut(".", modifiers: .command)
+                .disabled(!(store?.selectedTab?.isLoading ?? false))
             Divider()
             Button("Home") { store?.goHome() }
                 .keyboardShortcut("h", modifiers: [.command, .shift])
@@ -177,9 +201,11 @@ private struct BrowserCommands: Commands {
             Menu("Clear History") {
                 ForEach(HistoryStore.ClearRange.allCases, id: \.self) { range in
                     Button(range.label) { history.confirmAndClear(range) }
+                        // All History also clears the tabs and the saved
+                        // session, which can have pages the list doesn't.
+                        .disabled(range != .all && history.items.isEmpty)
                 }
             }
-            .disabled(history.items.isEmpty)
         }
         CommandMenu("Bookmarks") {
             Button("Add Bookmark…") { store?.showAddBookmark = true }

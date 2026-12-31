@@ -1,4 +1,5 @@
 import Foundation
+import Network
 
 /// A fully qualified location in Gopherspace: host, port, item type,
 /// selector string, and (for type 7 items) an optional search query.
@@ -15,7 +16,9 @@ struct GopherAddress: Hashable {
     /// Canonical gopher:// URL string (RFC 4266). The selector is
     /// percent-encoded; a search query is appended after an encoded tab (%09).
     var urlString: String {
-        var s = "gopher://\(host)"
+        // An IPv6 address needs brackets, or its colons read as a port's.
+        let needsBrackets = host.contains(":") && !host.hasPrefix("[")
+        var s = "gopher://" + (needsBrackets ? "[\(host)]" : host)
         if port != 70 { s += ":\(port)" }
         s += "/\(typeChar)\(Self.encodeSelector(selector))"
         if let q = searchQuery, !q.isEmpty {
@@ -119,6 +122,9 @@ struct GopherAddress: Hashable {
                 let rest = authority[authority.index(after: close)...]
                 if rest.hasPrefix(":"), let p = UInt16(rest.dropFirst()) { port = p }
             }
+        } else if authority.contains(":"), IPv6Address(authority) != nil {
+            // An IPv6 address typed without brackets, or saved that way by
+            // Warren 1.0. All of it is the host.
         } else if let colon = authority.lastIndex(of: ":") {
             let portPart = authority[authority.index(after: colon)...]
             if let p = UInt16(portPart) {

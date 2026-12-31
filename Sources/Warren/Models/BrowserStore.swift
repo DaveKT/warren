@@ -400,12 +400,28 @@ final class BrowserStore: ObservableObject {
         load(tab: tab, address: address, cacheInto: tab.historyIndex)
     }
 
+    /// Stop (⌘.): a page that hasn't arrived leaves the tab on its address
+    /// with a note in place of the page. A page being reloaded stays up.
+    func stopLoading() {
+        guard let tab = selectedTab, tab.isLoading else { return }
+        cancelLoad(of: tab)
+        guard tab.history.indices.contains(tab.historyIndex) else { return }
+        let entry = tab.history[tab.historyIndex]
+        // Reload also works from Home (Go → Home), which isn't the page.
+        if entry.content != nil, !tab.isShowingHome { return }
+        tab.title = entry.title
+        // Both belong to a page that isn't there. The offset was recorded
+        // from the page before, which stays up during a load.
+        tab.pendingScrollRestore = nil
+        tab.scrollOffsets[tab.historyIndex] = nil
+        tab.content = .stopped
+    }
+
     func goHome() {
         guard let tab = selectedTab else { return }
         swipe.capturePage(of: tab)
         closeImage(in: tab)
-        tab.loadGeneration += 1
-        tab.isLoading = false
+        cancelLoad(of: tab)
         tab.content = .home
         tab.title = "New Tab"
         addressBarText = ""
@@ -414,8 +430,7 @@ final class BrowserStore: ObservableObject {
     private func showHistoryEntry(_ tab: BrowserTab) {
         // Back from the first page of a tab that started on Home.
         guard tab.history.indices.contains(tab.historyIndex) else {
-            tab.loadGeneration += 1 // invalidate any in-flight load
-            tab.isLoading = false
+            cancelLoad(of: tab)
             tab.content = .home
             tab.title = "New Tab"
             addressBarText = ""
@@ -427,8 +442,7 @@ final class BrowserStore: ObservableObject {
         tab.title = entry.title
         tab.pendingScrollRestore = tab.scrollOffsets[tab.historyIndex]
         if let cached = entry.content {
-            tab.loadGeneration += 1 // invalidate any in-flight load
-            tab.isLoading = false
+            cancelLoad(of: tab)
             tab.content = cached
         } else {
             load(tab: tab, address: entry.address, cacheInto: tab.historyIndex)
@@ -507,7 +521,18 @@ final class BrowserStore: ObservableObject {
 
     // MARK: - Loading
 
+    /// Drops the tab's load, if there is one, and closes its connection.
+    private func cancelLoad(of tab: BrowserTab) {
+        tab.loadGeneration += 1
+        tab.loadTask?.cancel()
+        tab.loadTask = nil
+        guard tab.isLoading else { return }
+        tab.isLoading = false
+        statusMessage = ""
+    }
+
     private func load(tab: BrowserTab, address: GopherAddress, cacheInto historyIndex: Int) {
+        tab.loadTask?.cancel()
         tab.loadGeneration += 1
         let generation = tab.loadGeneration
         tab.isLoading = true
@@ -516,7 +541,7 @@ final class BrowserStore: ObservableObject {
         }
         statusMessage = "Connecting to \(address.host)…"
 
-        Task {
+        tab.loadTask = Task {
             let content: TabContent
             var pageTitle: String? = nil
             do {
@@ -539,6 +564,7 @@ final class BrowserStore: ObservableObject {
             }
 
             guard tab.loadGeneration == generation else { return } // superseded
+            tab.loadTask = nil
             tab.isLoading = false
             tab.content = content
             if let pageTitle { tab.title = pageTitle }

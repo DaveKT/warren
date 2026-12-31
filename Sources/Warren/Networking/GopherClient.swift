@@ -56,6 +56,8 @@ private final class Session: @unchecked Sendable {
     private let queue = DispatchQueue(label: "warren.gopher.session")
     private var connection: NWConnection?
     private var continuation: CheckedContinuation<Data, Error>?
+    /// Set by a cancel that came before `start` had a continuation to resume.
+    private var isCancelled = false
     private var buffer = Data()
     private var idleTimer: DispatchSourceTimer?
     private var offlineTimer: DispatchSourceTimer?
@@ -71,6 +73,10 @@ private final class Session: @unchecked Sendable {
 
     func start(continuation: CheckedContinuation<Data, Error>) {
         queue.async {
+            guard !self.isCancelled else {
+                continuation.resume(throwing: CancellationError())
+                return
+            }
             self.continuation = continuation
 
             guard let port = NWEndpoint.Port(rawValue: self.address.port) else {
@@ -156,7 +162,10 @@ private final class Session: @unchecked Sendable {
     }
 
     func cancel() {
-        queue.async { self.finish(.failure(CancellationError())) }
+        queue.async {
+            self.isCancelled = true
+            self.finish(.failure(CancellationError()))
+        }
     }
 
     private func sendRequest() {

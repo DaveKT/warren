@@ -8,6 +8,9 @@ enum TabContent {
     case text(String)
     case image(Data)
     case error(String)
+    /// The user stopped the page before it arrived. Never cached in a
+    /// history entry, so coming back to the page loads it again.
+    case stopped
 }
 
 struct HistoryEntry {
@@ -47,6 +50,9 @@ final class BrowserTab: ObservableObject, Identifiable {
 
     /// Serial number of the most recent load; stale loads are dropped.
     var loadGeneration = 0
+
+    /// The page load in progress, cancelled when it's stopped or replaced.
+    var loadTask: Task<Void, Never>?
 
     /// Serial number of the most recent lightbox fetch, likewise.
     var lightboxGeneration = 0

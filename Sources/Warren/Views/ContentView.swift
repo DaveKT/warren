@@ -85,14 +85,15 @@ struct ContentView: View {
             .help("Forward")
             .disabled(!(store.selectedTab?.canGoForward ?? false))
 
-            Button(action: { store.reload() }) {
-                if store.selectedTab?.isLoading == true {
+            let isLoading = store.selectedTab?.isLoading == true
+            Button(action: { isLoading ? store.stopLoading() : store.reload() }) {
+                if isLoading {
                     Image(systemName: "xmark")
                 } else {
                     Image(systemName: "arrow.clockwise")
                 }
             }
-            .help("Reload")
+            .help(isLoading ? "Stop" : "Reload")
             .disabled(store.selectedTab?.currentAddress == nil)
         }
 
@@ -183,6 +184,8 @@ struct TabContentView: View {
                     ImagePageView(data: data, memory: scrollMemory)
                 case .error(let message):
                     ErrorPageView(message: message)
+                case .stopped:
+                    StoppedPageView()
                 }
             }
             // Fresh identity per navigation so each page gets a new
@@ -211,6 +214,7 @@ struct TabContentView: View {
         case .text: return "text"
         case .image: return "image"
         case .error: return "error"
+        case .stopped: return "stopped"
         }
     }
 
@@ -231,6 +235,17 @@ struct LoadingIndicator: View {
                 .controlSize(.large)
                 .padding(24)
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        }
+    }
+}
+
+/// Shown after Stop, when the page hadn't arrived.
+struct StoppedPageView: View {
+    var body: some View {
+        ContentUnavailableView {
+            Label("Page load stopped", systemImage: "xmark.circle")
+        } description: {
+            Text("Reload (⌘R) tries again.")
         }
     }
 }

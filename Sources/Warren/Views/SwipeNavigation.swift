@@ -184,9 +184,10 @@ final class SwipeNavigator {
     /// The history slot of what the tab is showing: -1 for the Home page
     /// it started on. Nil when what's showing isn't a picture of a history
     /// stop: Go → Home over a page, the previous page while a new one
-    /// loads, or an image covering the page.
+    /// loads, a page that was stopped, or an image covering the page.
     private func pageSlot(of tab: BrowserTab) -> Int? {
         guard !tab.isLoading, tab.lightbox == nil else { return nil }
+        if case .stopped = tab.content { return nil }
         if tab.historyIndex == -1 { return tab.startedAtHome ? -1 : nil }
         guard tab.history.indices.contains(tab.historyIndex), !tab.isShowingHome else { return nil }
         return tab.historyIndex

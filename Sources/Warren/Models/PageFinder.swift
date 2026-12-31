@@ -29,7 +29,7 @@ extension TabContent {
             // Any newline grapheme, so a stray CRLF (raw CSO replies) counts
             // as one line break, as it renders.
             return text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
-        case .home, .image, .error:
+        case .home, .image, .error, .stopped:
             return []
         }
     }

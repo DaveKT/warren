@@ -159,6 +159,9 @@ private struct BrowserCommands: Commands {
             Button("Reload Page") { store?.reload() }
                 .keyboardShortcut("r", modifiers: .command)
                 .disabled(store?.selectedTab?.currentAddress == nil)
+            Button("Stop") { store?.stopLoading() }
+                .keyboardShortcut(".", modifiers: .command)
+                .disabled(!(store?.selectedTab?.isLoading ?? false))
             Divider()
             Button("Home") { store?.goHome() }
                 .keyboardShortcut("h", modifiers: [.command, .shift])

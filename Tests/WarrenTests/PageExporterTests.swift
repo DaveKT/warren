@@ -67,6 +67,20 @@ final class PageExporterTests: XCTestCase {
         """)
     }
 
+    /// Reads the saved page back, as a Markdown viewer would.
+    func testMarkdownLinksGoWhereThePagesDo() throws {
+        let web = "http://example.com&#46;evil.example/?a=1&b=2&amp;c=3"
+        let page = GopherAddress(host: "example.com", typeChar: "0", selector: "/a&lt;b&c")
+        let text = try XCTUnwrap(PageExporter.render(
+            content: .menu([Self.link("h", "Web", "URL:" + web), Self.link("0", "Page", page.selector)]),
+            title: "Menu", address: page, format: .markdown))
+        let links = try AttributedString(markdown: text).runs.compactMap { $0.link?.absoluteString }
+        XCTAssertEqual(links.count, 3)
+        XCTAssertEqual(GopherAddress.parse(links[0]), page, "the Source line")
+        XCTAssertEqual(links[1], web)
+        XCTAssertEqual(GopherAddress.parse(links[2]), page)
+    }
+
     func testPlainTextEscapesAddresses() {
         let text = PageExporter.render(content: .menu(Self.hostileMenu), title: "Menu",
                                        address: menuAddress, format: .plainText)

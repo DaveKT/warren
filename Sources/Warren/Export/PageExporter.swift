@@ -78,7 +78,10 @@ enum PageExporter {
     private static func markdownHeader(title: String, address: GopherAddress?) -> String {
         var s = "# \(title)\n\n"
         if let address {
-            s += "Source: <\(linkDestination(address.urlString))>\n\n"
+            // Markdown readers differ on "&amp;" inside <…>. In a Gopher
+            // address %26 means the same as "&", so it's safe in all of them.
+            let source = linkDestination(address.urlString).replacingOccurrences(of: "&", with: "%26")
+            s += "Source: <\(source)>\n\n"
         }
         return s
     }
@@ -166,7 +169,7 @@ enum PageExporter {
                 let label = escapeMarkdown(display.isEmpty ? "link" : display)
                 let kind = "*(\(item.type?.label ?? String(item.typeChar)))*"
                 switch linkTarget(for: item) {
-                case .link(let address): append("- [\(label)](\(linkDestination(address))) \(kind)")
+                case .link(let address): append("- [\(label)](\(markdownDestination(address))) \(kind)")
                 case .text(let address): append("- \(label): \(escapeMarkdown(address)) \(kind)")
                 case nil: append("- \(label)")
                 }
@@ -210,6 +213,12 @@ enum PageExporter {
             }
         }
         return String(out)
+    }
+
+    /// For `[label](address)`, where Markdown also decodes HTML entities: an
+    /// address with "&#46;" in it would lead somewhere else than on the page.
+    private static func markdownDestination(_ address: String) -> String {
+        linkDestination(address).replacingOccurrences(of: "&", with: "&amp;")
     }
 
     /// Removes Private Use Area glyphs (Nerd Font icons and the like)

@@ -36,7 +36,19 @@ enum PageExporter {
         panel.isExtensionHidden = false // show the whole file name
         panel.nameFieldStringValue = suggestedName(for: tab, format: format)
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        try? rendered.data(using: .utf8)?.write(to: url, options: .atomic)
+        do {
+            try write(rendered, to: url)
+        } catch {
+            let alert = NSAlert()
+            alert.messageText = "The page couldn't be saved."
+            alert.informativeText = error.localizedDescription
+            alert.alertStyle = .warning
+            alert.runModal()
+        }
+    }
+
+    static func write(_ rendered: String, to url: URL) throws {
+        try Data(rendered.utf8).write(to: url, options: .atomic)
     }
 
     static func canExport(_ content: TabContent) -> Bool {

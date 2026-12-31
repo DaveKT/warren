@@ -52,6 +52,7 @@ private struct BrowserWindow: View {
     static let sceneID = "browser"
 
     @StateObject private var store: BrowserStore
+    let history: HistoryStore
     let bookmarks: BookmarkStore
     let session: SessionStore
     @Environment(\.undoManager) private var undoManager
@@ -59,6 +60,7 @@ private struct BrowserWindow: View {
 
     init(history: HistoryStore, bookmarks: BookmarkStore, session: SessionStore) {
         _store = StateObject(wrappedValue: BrowserStore(history: history))
+        self.history = history
         self.bookmarks = bookmarks
         self.session = session
     }
@@ -84,7 +86,7 @@ private struct BrowserWindow: View {
 
     /// The first window to appear says which files couldn't be read.
     private func reportDamagedFiles() {
-        let files = [bookmarks.takeDamagedFile()].compactMap { $0 }
+        let files = [bookmarks.takeDamagedFile(), history.takeDamagedFile()].compactMap { $0 }
         DamagedFileAlert.show(files, in: store.window)
     }
 }

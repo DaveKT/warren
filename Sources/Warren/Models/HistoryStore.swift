@@ -15,13 +15,20 @@ final class HistoryStore: ObservableObject {
     /// Newest first.
     @Published private(set) var items: [HistoryItem] = []
 
-    private let fileURL: URL
+    private var file: DataFile
+    /// Set when the history file couldn't be read, until the user is told.
+    private var damagedFile: DamagedFile?
     private let maxItems = 5000
 
     init(folder: URL = DataFolder.standard) {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        fileURL = folder.appendingPathComponent("history.json")
+        file = DataFile(url: folder.appendingPathComponent("history.json"))
         load()
+    }
+
+    func takeDamagedFile() -> DamagedFile? {
+        defer { damagedFile = nil }
+        return damagedFile
     }
 
     /// Records a visit. A repeat of the most recent URL refreshes it in
@@ -114,10 +121,13 @@ final class HistoryStore: ObservableObject {
     }
 
     private func load() {
-        guard let data = try? Data(contentsOf: fileURL) else { return }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        items = (try? decoder.decode([HistoryItem].self, from: data)) ?? []
+        switch file.read({ try? decoder.decode([HistoryItem].self, from: $0) }) {
+        case .missing: break
+        case .read(let saved): items = saved
+        case .damaged(let damaged): damagedFile = damaged
+        }
     }
 
     private func save() {
@@ -125,7 +135,7 @@ final class HistoryStore: ObservableObject {
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         if let data = try? encoder.encode(items) {
-            try? data.write(to: fileURL, options: .atomic)
+            file.write(data)
         }
     }
 }

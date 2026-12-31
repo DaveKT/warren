@@ -82,4 +82,24 @@ final class StoreFileTests: XCTestCase {
         XCTAssertEqual(try contents(of: "bookmarks.json"), "damaged")
         XCTAssertEqual(try files(), ["bookmarks.json"])
     }
+
+    // MARK: History
+
+    func testNoHistoryFileGivesEmptyHistory() {
+        let store = HistoryStore(folder: folder)
+        XCTAssertTrue(store.items.isEmpty)
+        XCTAssertNil(store.takeDamagedFile())
+    }
+
+    func testDamagedHistoryIsKept() throws {
+        try write(#"[{"title": "Prec"#, to: "history.json")
+        let store = HistoryStore(folder: folder)
+        XCTAssertTrue(store.items.isEmpty)
+        let kept = try XCTUnwrap(store.takeDamagedFile()?.keptAs)
+        XCTAssertTrue(kept.lastPathComponent.hasPrefix("history-damaged-"))
+
+        store.record(address: address, title: "New")
+        XCTAssertEqual(try contents(of: kept.lastPathComponent), #"[{"title": "Prec"#)
+        XCTAssertEqual(HistoryStore(folder: folder).items.map(\.title), ["New"])
+    }
 }

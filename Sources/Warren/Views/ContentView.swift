@@ -44,14 +44,9 @@ struct ContentView: View {
             } else {
                 HomeView()
             }
-            if !store.statusMessage.isEmpty {
+            if !store.statusMessage.isEmpty || !store.downloads.isEmpty {
                 Divider()
-                Text(store.statusMessage)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
+                statusBar
             }
         }
         .toolbar { toolbarContent }
@@ -68,6 +63,29 @@ struct ContentView: View {
         .sheet(isPresented: $store.showAddBookmark) {
             AddBookmarkSheet()
         }
+    }
+
+    /// The newest download, if any are running, then the latest message.
+    private var statusBar: some View {
+        HStack(spacing: 8) {
+            if let download = store.downloads.last {
+                let others = store.downloads.count - 1
+                Text(download.status + (others > 0 ? " (and \(others) more)" : ""))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Button("Cancel") { store.cancelDownload(download.id) }
+                    .controlSize(.mini)
+                    .help("Cancel downloading \(download.name)")
+                    .padding(.trailing, 8)
+            }
+            Text(store.statusMessage)
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
     }
 
     @ToolbarContentBuilder

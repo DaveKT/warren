@@ -10,6 +10,21 @@ struct SearchPrompt: Identifiable {
     var itemTitle: String
 }
 
+/// A file being saved to disk.
+struct Download: Identifiable {
+    let id = UUID()
+    let name: String
+    var received: Int64 = 0
+    var task: Task<Void, Never>?
+
+    /// "Downloading name… 12.3 MB". Gopher doesn't send a file's size, so
+    /// there's no telling how much is left.
+    var status: String {
+        let size = received > 0 ? " " + ByteCountFormatter.string(fromByteCount: received, countStyle: .file) : ""
+        return "Downloading \(name)…\(size)"
+    }
+}
+
 /// A tab closed in this session, kept so it can be reopened with its
 /// history and cached pages intact. Also serves as the undo target, so
 /// its undo action can be dropped when it ages out of the list.
@@ -638,6 +653,9 @@ final class BrowserStore: ObservableObject {
 
     // MARK: - Downloads
 
+    /// Downloads in progress, oldest first.
+    @Published private(set) var downloads: [Download] = []
+
     /// Asks where to save an item, then fetches it. `title` is its menu
     /// text, if it came from a menu.
     func download(_ address: GopherAddress, title: String?) {
@@ -649,16 +667,40 @@ final class BrowserStore: ObservableObject {
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return }
 
-        statusMessage = "Downloading \(name)…"
-        Task {
+        startDownload(address, to: url)
+    }
+
+    /// Fetches a file straight to disk, showing its progress in the status
+    /// bar. Closing the window doesn't end it.
+    func startDownload(_ address: GopherAddress, to url: URL) {
+        var download = Download(name: url.lastPathComponent)
+        let id = download.id
+        statusMessage = ""
+        download.task = Task {
+            var message: String
             do {
-                let data = try await GopherClient.fetch(address)
-                try data.write(to: url)
-                statusMessage = "Saved \(url.lastPathComponent)."
+                try await GopherClient.download(address, to: url) { received in
+                    Task { @MainActor in self.updateDownload(id, received: received) }
+                }
+                message = "Saved \(url.lastPathComponent)."
+            } catch is CancellationError {
+                message = "Download cancelled."
             } catch {
-                statusMessage = "Download failed: \(error.localizedDescription)"
+                message = "Download failed: \(error.localizedDescription)"
             }
+            downloads.removeAll { $0.id == id }
+            statusMessage = message
         }
+        downloads.append(download)
+    }
+
+    func cancelDownload(_ id: Download.ID) {
+        downloads.first { $0.id == id }?.task?.cancel()
+    }
+
+    private func updateDownload(_ id: Download.ID, received: Int64) {
+        guard let index = downloads.firstIndex(where: { $0.id == id }) else { return } // finished
+        downloads[index].received = received
     }
 
     private func sanitizeFilename(_ name: String) -> String {

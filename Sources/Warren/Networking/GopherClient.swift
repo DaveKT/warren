@@ -21,12 +21,57 @@ enum GopherError: LocalizedError {
 /// selector (plus TAB-separated search query for type 7) terminated by
 /// CRLF, then read until the server closes the connection.
 enum GopherClient {
-    static let maxResponseSize = 64 * 1024 * 1024 // 64 MB safety cap
+    /// Safety cap for pages and images, which are held in memory.
+    static let maxResponseSize = 64 * 1024 * 1024
     static let idleTimeout: TimeInterval = 30
 
     static func fetch(_ address: GopherAddress) async throws -> Data {
-        let session = Session(address: address, request: try request(for: address))
-        return try await withTaskCancellationHandler {
+        final class Buffer: @unchecked Sendable { var data = Data() }
+        let buffer = Buffer()
+        try await receive(address) { data in
+            buffer.data.append(data)
+            if buffer.data.count > maxResponseSize { throw GopherError.responseTooLarge }
+        }
+        return buffer.data
+    }
+
+    /// Saves a file of any size, writing it to disk as it arrives. It only
+    /// appears at `destination`, replacing any file there, once it's all
+    /// here; a download that fails or is cancelled leaves nothing behind.
+    /// `progress` gets the bytes received so far, a few times a second.
+    static func download(_ address: GopherAddress, to destination: URL,
+                         progress: @escaping @Sendable (Int64) -> Void) async throws {
+        let files = FileManager.default
+        // On the destination's volume, so the finished file can be moved.
+        let folder = try files.url(for: .itemReplacementDirectory, in: .userDomainMask,
+                                   appropriateFor: destination, create: true)
+        defer { try? files.removeItem(at: folder) }
+        let partial = folder.appendingPathComponent(destination.lastPathComponent)
+        try Data().write(to: partial)
+        let writer = DownloadWriter(handle: try FileHandle(forWritingTo: partial), progress: progress)
+        do {
+            try await receive(address) { try writer.write($0) }
+            try writer.close()
+        } catch {
+            try? writer.close()
+            throw error
+        }
+        try Task.checkCancellation()
+        if files.fileExists(atPath: destination.path) {
+            // The new file's own metadata: its quarantine mark, and not the
+            // old file's permissions.
+            _ = try files.replaceItemAt(destination, withItemAt: partial, options: .usingNewMetadataOnly)
+        } else {
+            try files.moveItem(at: partial, to: destination)
+        }
+    }
+
+    /// Runs the transaction, handing over the response piece by piece on
+    /// the connection's queue. An error thrown by `onData` ends it.
+    private static func receive(_ address: GopherAddress,
+                                onData: @escaping @Sendable (Data) throws -> Void) async throws {
+        let session = Session(address: address, request: try request(for: address), onData: onData)
+        try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 session.start(continuation: continuation)
             }
@@ -48,6 +93,32 @@ enum GopherClient {
     }
 }
 
+/// Writes a download to its file and reports how far it's got. Used from
+/// one connection's queue, then closed once that's done with it.
+private final class DownloadWriter: @unchecked Sendable {
+    private static let progressInterval: TimeInterval = 0.25
+    private let handle: FileHandle
+    private let progress: @Sendable (Int64) -> Void
+    private var received: Int64 = 0
+    private var lastReport = Date.distantPast
+
+    init(handle: FileHandle, progress: @escaping @Sendable (Int64) -> Void) {
+        self.handle = handle
+        self.progress = progress
+    }
+
+    func write(_ data: Data) throws {
+        try handle.write(contentsOf: data)
+        received += Int64(data.count)
+        let now = Date()
+        guard now.timeIntervalSince(lastReport) >= Self.progressInterval else { return }
+        lastReport = now
+        progress(received)
+    }
+
+    func close() throws { try handle.close() }
+}
+
 /// Owns one NWConnection for the duration of a fetch. All state is
 /// confined to `queue`; the continuation is resumed exactly once.
 private final class Session: @unchecked Sendable {
@@ -55,10 +126,11 @@ private final class Session: @unchecked Sendable {
     private let request: Data
     private let queue = DispatchQueue(label: "warren.gopher.session")
     private var connection: NWConnection?
-    private var continuation: CheckedContinuation<Data, Error>?
+    private let onData: @Sendable (Data) throws -> Void
+    private var continuation: CheckedContinuation<Void, Error>?
     /// Set by a cancel that came before `start` had a continuation to resume.
     private var isCancelled = false
-    private var buffer = Data()
+    private var hasReceivedData = false
     private var idleTimer: DispatchSourceTimer?
     private var offlineTimer: DispatchSourceTimer?
 
@@ -66,12 +138,13 @@ private final class Session: @unchecked Sendable {
     /// Wi-Fi or a VPN is still joining) before giving up.
     private static let offlineGrace: TimeInterval = 3
 
-    init(address: GopherAddress, request: Data) {
+    init(address: GopherAddress, request: Data, onData: @escaping @Sendable (Data) throws -> Void) {
         self.address = address
         self.request = request
+        self.onData = onData
     }
 
-    func start(continuation: CheckedContinuation<Data, Error>) {
+    func start(continuation: CheckedContinuation<Void, Error>) {
         queue.async {
             guard !self.isCancelled else {
                 continuation.resume(throwing: CancellationError())
@@ -182,20 +255,25 @@ private final class Session: @unchecked Sendable {
         resetIdleTimer()
         connection?.receive(minimumIncompleteLength: 1, maximumLength: 128 * 1024) {
             [weak self] data, _, isComplete, error in
-            guard let self else { return }
-            if let data { self.buffer.append(data) }
-            if self.buffer.count > GopherClient.maxResponseSize {
-                self.finish(.failure(GopherError.responseTooLarge))
-                return
+            // Nothing may be handed over once the fetch has ended.
+            guard let self, self.continuation != nil else { return }
+            if let data, !data.isEmpty {
+                self.hasReceivedData = true
+                do {
+                    try self.onData(data)
+                } catch {
+                    self.finish(.failure(error))
+                    return
+                }
             }
             if isComplete {
                 // Server closed the connection: transaction complete.
-                self.finish(.success(self.buffer))
+                self.finish(.success(()))
             } else if let error {
                 // Some legacy servers slam the door instead of a clean FIN;
                 // if we already have data, treat that as the response.
-                if !self.buffer.isEmpty {
-                    self.finish(.success(self.buffer))
+                if self.hasReceivedData {
+                    self.finish(.success(()))
                 } else {
                     self.finish(.failure(GopherError.connectionFailed(error.localizedDescription)))
                 }
@@ -216,7 +294,7 @@ private final class Session: @unchecked Sendable {
         idleTimer = timer
     }
 
-    private func finish(_ result: Result<Data, Error>) {
+    private func finish(_ result: Result<Void, Error>) {
         guard let continuation else { return }
         self.continuation = nil
         idleTimer?.cancel()

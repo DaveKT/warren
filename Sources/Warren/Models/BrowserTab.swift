@@ -88,6 +88,13 @@ final class BrowserTab: ObservableObject, Identifiable {
         return false
     }
 
+    /// The current history entry is what the tab is showing, or about to:
+    /// a first page still loading, or a restored one not fetched yet, has
+    /// Home underneath. False on Home itself, also over a page (Go → Home).
+    var isOnPage: Bool {
+        historyIndex >= 0 && (!isShowingHome || isLoading || needsRestoredPage)
+    }
+
     var currentAddress: GopherAddress? {
         guard history.indices.contains(historyIndex) else { return nil }
         return history[historyIndex].address

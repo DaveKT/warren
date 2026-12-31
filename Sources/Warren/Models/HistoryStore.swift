@@ -82,9 +82,13 @@ final class HistoryStore: ObservableObject {
         }
     }
 
+    /// Told what each clear removed, so other places can forget it too.
+    var onClear: ((ClearedHistory) -> Void)?
+
     /// Removes visits made within the range (browser-style "clear the
     /// past hour"), or everything for `.all`.
     func clear(_ range: ClearRange) {
+        let before = items
         if let interval = range.interval {
             let cutoff = Date().addingTimeInterval(-interval)
             items.removeAll { $0.visitedAt >= cutoff }
@@ -92,6 +96,12 @@ final class HistoryStore: ObservableObject {
             items.removeAll()
         }
         save()
+        if range == .all {
+            onClear?(.everything)
+        } else {
+            let remaining = Set(items.map(\.id))
+            onClear?(ClearedHistory(removed: before.filter { !remaining.contains($0.id) }, remaining: items))
+        }
     }
 
     /// `.all` is irreversible enough to deserve a confirmation.
@@ -102,7 +112,8 @@ final class HistoryStore: ObservableObject {
         }
         let alert = NSAlert()
         alert.messageText = "Clear all history?"
-        alert.informativeText = "This removes every recorded visit and cannot be undone."
+        alert.informativeText = "This removes every recorded visit, the pages behind Back and Forward, "
+            + "closed tabs, and the saved session. Open pages stay open. This cannot be undone."
         alert.alertStyle = .warning
         alert.addButton(withTitle: "Clear All History")
         alert.addButton(withTitle: "Cancel")

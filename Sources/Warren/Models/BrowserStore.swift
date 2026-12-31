@@ -175,6 +175,27 @@ final class BrowserStore: ObservableObject {
         undoManager?.setActionName("Close Tab")
     }
 
+    /// Clear History: takes the cleared pages out of this window's tabs, and
+    /// drops closed tabs that would reopen on one.
+    func forget(_ cleared: ClearedHistory) {
+        objectWillChange.send() // for the Back and Forward buttons
+        for tab in tabs { tab.forget(cleared) }
+
+        var kept: [ClosedTab] = []
+        for entry in closedTabs {
+            let tab = entry.tab
+            let showsCleared = tab.isOnPage
+                && tab.currentAddress.map { cleared.contains($0.urlString) } ?? false
+            if !showsCleared { tab.forget(cleared) }
+            if showsCleared || tab.history.isEmpty {
+                removeUndoActions(for: entry, tab)
+            } else {
+                kept.append(entry)
+            }
+        }
+        closedTabs = kept
+    }
+
     private func removeUndoActions(for targets: AnyObject...) {
         guard let undoManager else { return }
         if undoManager.groupingLevel == 0 {
@@ -372,7 +393,7 @@ final class BrowserStore: ObservableObject {
         tab.historyIndex = tab.history.count - 1
 
         historyStore?.record(address: address, title: title ?? address.displayString)
-        load(tab: tab, address: address, cacheInto: tab.historyIndex)
+        load(tab: tab, address: address)
     }
 
     func submitSearch(query: String) {
@@ -412,7 +433,7 @@ final class BrowserStore: ObservableObject {
             return
         }
         guard let address = tab.currentAddress else { return }
-        load(tab: tab, address: address, cacheInto: tab.historyIndex)
+        load(tab: tab, address: address)
     }
 
     /// Stop (⌘.): a page that hasn't arrived leaves the tab on its address
@@ -460,7 +481,7 @@ final class BrowserStore: ObservableObject {
             cancelLoad(of: tab)
             tab.content = cached
         } else {
-            load(tab: tab, address: entry.address, cacheInto: tab.historyIndex)
+            load(tab: tab, address: entry.address)
         }
     }
 
@@ -546,7 +567,7 @@ final class BrowserStore: ObservableObject {
         statusMessage = ""
     }
 
-    private func load(tab: BrowserTab, address: GopherAddress, cacheInto historyIndex: Int) {
+    private func load(tab: BrowserTab, address: GopherAddress) {
         tab.loadTask?.cancel()
         tab.loadGeneration += 1
         let generation = tab.loadGeneration
@@ -583,9 +604,11 @@ final class BrowserStore: ObservableObject {
             tab.isLoading = false
             tab.content = content
             if let pageTitle { tab.title = pageTitle }
-            if tab.history.indices.contains(historyIndex) {
-                tab.history[historyIndex].content = content
-                if let pageTitle { tab.history[historyIndex].title = pageTitle }
+            // Still the current entry, or the load would have been
+            // superseded, but clearing history can have moved it.
+            if tab.history.indices.contains(tab.historyIndex) {
+                tab.history[tab.historyIndex].content = content
+                if let pageTitle { tab.history[tab.historyIndex].title = pageTitle }
             }
             if let pageTitle {
                 historyStore?.updateTitle(for: address, title: pageTitle)

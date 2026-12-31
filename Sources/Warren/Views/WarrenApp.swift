@@ -4,9 +4,17 @@ import SwiftUI
 struct WarrenApp: App {
     @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
     @StateObject private var bookmarks = BookmarkStore()
-    @StateObject private var history = HistoryStore()
-    @StateObject private var session = SessionStore()
+    @StateObject private var history: HistoryStore
+    @StateObject private var session: SessionStore
     @StateObject private var updater = AppUpdater()
+
+    init() {
+        let history = HistoryStore()
+        let session = SessionStore()
+        history.onClear = { [weak session] in session?.forget($0) }
+        _history = StateObject(wrappedValue: history)
+        _session = StateObject(wrappedValue: session)
+    }
 
     var body: some Scene {
         WindowGroup(id: BrowserWindow.sceneID) {

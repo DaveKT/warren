@@ -54,12 +54,9 @@ final class SessionStore: ObservableObject {
     private let fileURL: URL
     private var terminateObserver: NSObjectProtocol?
 
-    init() {
-        let support = FileManager.default.urls(
-            for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let dir = support.appendingPathComponent("Warren", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        fileURL = dir.appendingPathComponent("session.json")
+    init(folder: URL = DataFolder.standard) {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        fileURL = folder.appendingPathComponent("session.json")
         load()
         terminateObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification, object: nil, queue: .main

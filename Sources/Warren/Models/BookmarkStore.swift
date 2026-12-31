@@ -40,12 +40,9 @@ final class BookmarkStore: ObservableObject {
         var urlString: String
     }
 
-    init() {
-        let support = FileManager.default.urls(
-            for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let dir = support.appendingPathComponent("Warren", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        fileURL = dir.appendingPathComponent("bookmarks.json")
+    init(folder: URL = DataFolder.standard) {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        fileURL = folder.appendingPathComponent("bookmarks.json")
         load()
         if root.isEmpty { root = Self.starterBookmarks }
     }

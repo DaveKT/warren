@@ -14,7 +14,31 @@ final class LinkPolicyTests: XCTestCase {
         check(["http", "https", "mailto", "HTTPS", "MailTo"], .open)
         check(["gopher", "GOPHER"], .openInWarren)
         check(["telnet", "tn3270", "ftp", "Telnet", "x-apple.systempreferences", "javascript", ""], .askFirst)
-        check(["file", "smb", "afp", "nfs", "vnc", "ssh", "FILE", "sSh"], .never)
+        check(["file", "smb", "afp", "nfs", "vnc", "ssh", "cifs", "FILE", "sSh"], .never)
+    }
+
+    private func click(_ selector: String, in store: BrowserStore) {
+        store.open(item: GopherItem(typeChar: "h", display: "Link", selector: selector, host: "example.com", port: 70))
+    }
+
+    /// Following them all would run out of stack.
+    func testALinkToALinkIsRefused() {
+        let store = BrowserStore()
+        for selector in ["URL:gopher://a.example/hURL:https://example.com/",
+                         String(repeating: "URL:gopher://a.example/h", count: 4000)] {
+            store.statusMessage = ""
+            click(selector, in: store)
+            XCTAssertEqual(store.statusMessage, "Not a valid Gopher address.")
+            XCTAssertTrue(store.isPristine, "nothing was opened")
+        }
+    }
+
+    func testAGopherLinkOpensInTheTab() throws {
+        let store = BrowserStore()
+        click("URL:gopher://127.0.0.1:1/h/page.html", in: store)
+        let tab = try XCTUnwrap(store.selectedTab)
+        XCTAssertEqual(tab.currentAddress?.urlString, "gopher://127.0.0.1:1/h/page.html")
+        store.stopLoading()
     }
 
     func testTelnetAddresses() {

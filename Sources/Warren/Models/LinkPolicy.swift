@@ -17,7 +17,7 @@ enum LinkPolicy {
         switch scheme.lowercased() {
         case "http", "https", "mailto": self = .open
         case "gopher": self = .openInWarren
-        case "file", "smb", "afp", "nfs", "vnc", "ssh": self = .never
+        case "file", "smb", "cifs", "afp", "nfs", "vnc", "ssh": self = .never
         default: self = .askFirst // telnet, tn3270, ftp, and any app's own
         }
     }

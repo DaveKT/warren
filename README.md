@@ -36,8 +36,8 @@ directly — no Gatekeeper workarounds needed.
   - Plus the de facto extensions `i` (info), `h` (HTML/`URL:` links opened
     in your web browser), `s` (sound), `p` (PNG), `d` (document)
 - **Careful with links** — web and mail links open right away; links to
-  other apps show their address and ask first, and `file:`, `ssh:` and
-  file-server links never open
+  other apps show their address and ask first, and `file:`, `smb:`,
+  `cifs:`, `afp:`, `nfs:`, `vnc:` and `ssh:` links never open
 - **Tabs** — ⌘T new tab, ⌘W close tab, per-tab history; drag tabs to
   reorder them, ⌃⇥ / ⌃⇧⇥ cycle through tabs. ⌘Z (or ⇧⌘T) reopens a
   closed tab with its history intact — the last 20 per window, for the

@@ -646,7 +646,7 @@ final class BrowserStore: ObservableObject {
     /// For type h items whose selector is "URL:http://...". Returns false
     /// when the selector isn't a link after all, so it's fetched as a page.
     private func openExternalURL(from address: GopherAddress, title: String?, inNewTab: Bool) -> Bool {
-        guard address.selector.uppercased().hasPrefix("URL:") else { return false }
+        guard Self.holdsLink(address) else { return false }
         let raw = String(address.selector.dropFirst(4))
         guard let url = URL(string: raw), let scheme = url.scheme else { return false }
         switch LinkPolicy(scheme: scheme) {
@@ -654,7 +654,10 @@ final class BrowserStore: ObservableObject {
             NSWorkspace.shared.open(url)
         case .openInWarren:
             // Without the slashes, parse would take the scheme for a host.
-            if raw.lowercased().hasPrefix("gopher://"), let target = GopherAddress.parse(raw) {
+            // A link to another link is refused: a server could nest
+            // thousands, and following them all would crash Warren.
+            if raw.lowercased().hasPrefix("gopher://"), let target = GopherAddress.parse(raw),
+               !(target.type == .html && Self.holdsLink(target)) {
                 open(target, title: title, inNewTab: inNewTab)
             } else {
                 statusMessage = "Not a valid Gopher address."
@@ -665,6 +668,11 @@ final class BrowserStore: ObservableObject {
             statusMessage = "Warren doesn't open \(scheme.lowercased()): links."
         }
         return true
+    }
+
+    /// The selector is a link ("URL:…") rather than a page on the server.
+    private static func holdsLink(_ address: GopherAddress) -> Bool {
+        address.selector.uppercased().hasPrefix("URL:")
     }
 
     /// Shows the whole address before handing it to another app.

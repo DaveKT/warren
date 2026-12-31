@@ -16,15 +16,19 @@ struct GopherAddress: Hashable {
     /// Canonical gopher:// URL string (RFC 4266). The selector is
     /// percent-encoded; a search query is appended after an encoded tab (%09).
     var urlString: String {
-        // An IPv6 address needs brackets, or its colons read as a port's.
-        let needsBrackets = host.contains(":") && !host.hasPrefix("[")
-        var s = "gopher://" + (needsBrackets ? "[\(host)]" : host)
+        var s = "gopher://" + urlHost
         if port != 70 { s += ":\(port)" }
         s += "/\(typeChar)\(Self.encodeSelector(selector))"
         if let q = searchQuery, !q.isEmpty {
             s += "%09\(Self.encodeSelector(q))"
         }
         return s
+    }
+
+    /// The host as written in a URL. An IPv6 address needs brackets, or its
+    /// colons read as a port's.
+    var urlHost: String {
+        host.contains(":") && !host.hasPrefix("[") ? "[\(host)]" : host
     }
 
     /// Human-friendly display string for the address bar.

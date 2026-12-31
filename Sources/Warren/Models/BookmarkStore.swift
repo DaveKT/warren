@@ -58,7 +58,13 @@ final class BookmarkStore: ObservableObject {
 
     func contains(_ address: GopherAddress) -> Bool {
         let url = address.urlString
-        return firstNode(in: root) { $0.urlString == url } != nil
+        return firstNode(in: root) { Self.isBookmark($0, for: url) } != nil
+    }
+
+    /// Warren 1.0 saved some addresses in another form (IPv6 without its
+    /// brackets), so compare them as they're written now.
+    private static func isBookmark(_ node: BookmarkNode, for url: String) -> Bool {
+        node.urlString == url || node.address?.urlString == url
     }
 
     /// Folders alone don't count.
@@ -115,7 +121,7 @@ final class BookmarkStore: ObservableObject {
 
     func remove(address: GopherAddress, undo: UndoManager?) {
         let url = address.urlString
-        remove(ids: Set(allNodes(in: root).filter { $0.urlString == url }.map(\.id)), undo: undo)
+        remove(ids: Set(allNodes(in: root).filter { Self.isBookmark($0, for: url) }.map(\.id)), undo: undo)
     }
 
     func rename(id: UUID, to title: String, undo: UndoManager?) {

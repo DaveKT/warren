@@ -52,6 +52,19 @@ final class StoreFileTests: XCTestCase {
         XCTAssertEqual(try files(), ["bookmarks.json"])
     }
 
+    /// 1.0 saved IPv6 addresses without brackets (issue #27).
+    func testRecognisesABookmarkSavedInTheOldForm() throws {
+        try write(#"{"version": 2, "items": [{"id": "\#(UUID())", "title": "Old", "urlString": "gopher://::1/1"}]}"#,
+                  to: "bookmarks.json")
+        let store = BookmarkStore(folder: folder)
+        let address = try XCTUnwrap(store.root.first?.address)
+        XCTAssertTrue(store.contains(address))
+        store.addBookmark(title: "Again", address: address, undo: nil)
+        XCTAssertEqual(store.root.map(\.title), ["Old"])
+        store.remove(address: address, undo: nil)
+        XCTAssertTrue(store.root.isEmpty)
+    }
+
     func testDamagedBookmarksAreKept() throws {
         let damaged = #"{"version": 2, "items": [{"title": "Prec"#
         try write(damaged, to: "bookmarks.json")

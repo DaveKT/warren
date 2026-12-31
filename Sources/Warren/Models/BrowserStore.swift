@@ -628,11 +628,19 @@ final class BrowserStore: ObservableObject {
     // MARK: - Special item types
 
     private func openTelnet(_ address: GopherAddress) {
-        // RFC 1436 type 8/T: the selector, if present, is the login account.
+        guard let url = Self.telnetURL(for: address) else {
+            statusMessage = "Not a valid telnet address."
+            return
+        }
+        askToOpen(url)
+    }
+
+    /// RFC 1436 type 8/T: the selector, if present, is the login account.
+    static func telnetURL(for address: GopherAddress) -> URL? {
         var s = "telnet://"
         if !address.selector.isEmpty { s += "\(address.selector)@" }
-        s += "\(address.host):\(address.port)"
-        if let url = URL(string: s) { askToOpen(url) }
+        s += "\(address.urlHost):\(address.port)"
+        return URL(string: s)
     }
 
     /// For type h items whose selector is "URL:http://...". Returns false

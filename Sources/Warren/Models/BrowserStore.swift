@@ -300,7 +300,7 @@ final class BrowserStore: ObservableObject {
         case .telnet, .tn3270:
             openTelnet(address)
         case .html:
-            if openExternalURL(from: address) { return }
+            if openExternalURL(from: address, title: item.display, inNewTab: inNewTab) { return }
             open(address, title: item.display, inNewTab: inNewTab)
         case .search, .csoServer:
             searchPrompt = SearchPrompt(address: address, itemTitle: item.display)
@@ -331,7 +331,7 @@ final class BrowserStore: ObservableObject {
                 openTelnet(address)
                 return
             }
-            if type == .html, openExternalURL(from: address) { return }
+            if type == .html, openExternalURL(from: address, title: title, inNewTab: inNewTab) { return }
         }
 
         let tab: BrowserTab
@@ -568,18 +568,46 @@ final class BrowserStore: ObservableObject {
         var s = "telnet://"
         if !address.selector.isEmpty { s += "\(address.selector)@" }
         s += "\(address.host):\(address.port)"
-        if let url = URL(string: s) {
-            NSWorkspace.shared.open(url)
-        }
+        if let url = URL(string: s) { askToOpen(url) }
     }
 
-    /// For type h items whose selector is "URL:http://...": open externally.
-    private func openExternalURL(from address: GopherAddress) -> Bool {
+    /// For type h items whose selector is "URL:http://...". Returns false
+    /// when the selector isn't a link after all, so it's fetched as a page.
+    private func openExternalURL(from address: GopherAddress, title: String?, inNewTab: Bool) -> Bool {
         guard address.selector.uppercased().hasPrefix("URL:") else { return false }
         let raw = String(address.selector.dropFirst(4))
-        guard let url = URL(string: raw), url.scheme != nil else { return false }
-        NSWorkspace.shared.open(url)
+        guard let url = URL(string: raw), let scheme = url.scheme else { return false }
+        switch LinkPolicy(scheme: scheme) {
+        case .open:
+            NSWorkspace.shared.open(url)
+        case .openInWarren:
+            // Without the slashes, parse would take the scheme for a host.
+            if raw.lowercased().hasPrefix("gopher://"), let target = GopherAddress.parse(raw) {
+                open(target, title: title, inNewTab: inNewTab)
+            } else {
+                statusMessage = "Not a valid Gopher address."
+            }
+        case .askFirst:
+            askToOpen(url)
+        case .never:
+            statusMessage = "Warren doesn't open \(scheme.lowercased()): links."
+        }
         return true
+    }
+
+    /// Shows the whole address before handing it to another app.
+    private func askToOpen(_ url: URL) {
+        guard NSWorkspace.shared.urlForApplication(toOpen: url) != nil else {
+            statusMessage = "No app on this Mac opens \(url.scheme ?? "these"): links."
+            return
+        }
+        // Not during the click on the link: macOS holds back the keyboard
+        // until the click is done with, so Return and Esc wouldn't work.
+        RunLoop.main.perform {
+            MainActor.assumeIsolated {
+                if LinkAlert.confirms(url) { NSWorkspace.shared.open(url) }
+            }
+        }
     }
 
     // MARK: - Downloads

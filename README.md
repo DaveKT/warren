@@ -95,8 +95,9 @@ directly — no Gatekeeper workarounds needed.
 - **Light and dark mode** — follows your Mac by default; Settings →
   Appearance can keep Warren in light or dark mode instead
 - **Accent colors** — monochrome by default; Settings → Appearance offers
-  Gopher Moss, Sunset, and Roots themes that color links and the active
-  tab, with link colors tuned for contrast in light and dark mode
+  Gopher Moss, Sunset, and Roots themes that color links, the active tab,
+  and the wallpaper behind a swipe with nowhere further to go, with link
+  colors tuned for contrast in light and dark mode
 - **Find on Page** — ⌘F opens a slim find bar that highlights matches as
   you type; ⌘G / ⇧⌘G (or Return / ⇧Return) step through them. Options
   for case matching, regular expressions, and searching all tabs in the

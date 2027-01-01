@@ -19,8 +19,8 @@ import re
 import sys
 from pathlib import Path
 
-VERSION = "1.0.1"
-RELEASED = "December 31, 2026"
+VERSION = "1.0.2"
+RELEASED = "January 1, 2027"
 # Where the site is served from. Only the 404 page needs it: GitHub shows it
 # at any missing address, so its links can't be relative.
 BASE = "/"

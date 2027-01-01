@@ -28,9 +28,10 @@ enum PickaxeBackdrop {
     static func tint(for theme: Theme, dark: Bool, strength: CGFloat) -> NSColor {
         let base: NSColor
         switch theme {
-        case .monochrome, .roots: base = Theme.rgb(0xBB525B)
+        case .monochrome: base = Theme.rgb(0xBB525B)
         case .moss: base = Theme.rgb(0xE9E275)
         case .sunset: base = Theme.rgb(0x3E9CBF)
+        case .roots: base = Theme.rgb(0x92B558)
         }
         let ground = dark ? NSColor(srgbRed: 0.11, green: 0.11, blue: 0.11, alpha: 1) : .white
         return base.blended(withFraction: 1 - strength, of: ground) ?? base

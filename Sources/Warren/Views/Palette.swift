@@ -120,9 +120,10 @@ enum Theme: String, CaseIterable, Identifiable {
     var tabFill: Color {
         let light: CGFloat, dark: CGFloat
         switch self {
-        case .monochrome, .roots: (light, dark) = (0.19, 0.42)
+        case .monochrome: (light, dark) = (0.19, 0.42)
         case .moss: (light, dark) = (0.36, 0.16)
         case .sunset: (light, dark) = (0.24, 0.30)
+        case .roots: (light, dark) = (0.30, 0.26)
         }
         return Color(nsColor: NSColor(name: nil) {
             let isDark = Palette.isDark($0)

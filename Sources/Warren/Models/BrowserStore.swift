@@ -608,7 +608,12 @@ final class BrowserStore: ObservableObject {
             // superseded, but clearing history can have moved it.
             if tab.history.indices.contains(tab.historyIndex) {
                 tab.history[tab.historyIndex].content = content
-                if let pageTitle { tab.history[tab.historyIndex].title = pageTitle }
+                if let pageTitle {
+                    tab.history[tab.historyIndex].title = pageTitle
+                } else {
+                    // It failed: not the title of the page before.
+                    tab.title = tab.history[tab.historyIndex].title
+                }
             }
             if let pageTitle {
                 historyStore?.updateTitle(for: address, title: pageTitle)

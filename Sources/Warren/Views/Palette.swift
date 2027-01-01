@@ -116,17 +116,20 @@ enum Theme: String, CaseIterable, Identifiable {
     /// where the backdrop's own tint would be hard to spot. Strengths are set
     /// per theme so the tab stands out about equally from a plain tab bar,
     /// 1.25:1 in light mode and 1.7:1 in dark. Moss in light mode stays at
-    /// 1.11:1: its pale yellow would have to be glaring to match.
+    /// 1.11:1: its pale yellow would have to be glaring to match. Monochrome
+    /// gets a neutral gray instead of the backdrop's plain page background,
+    /// which would hide the tab; 1.25:1 in light mode and 1.4:1 in dark.
     var tabFill: Color {
         let light: CGFloat, dark: CGFloat
         switch self {
-        case .monochrome, .roots: (light, dark) = (0.19, 0.42)
-        case .moss: (light, dark) = (0.36, 0.16)
+        case .monochrome: return Color(nsColor: Self.adaptive(light: 0xE6E6E6, dark: 0x3A3A3A))
+        case .moss: (light, dark) = (0.36, 0.38)
         case .sunset: (light, dark) = (0.24, 0.30)
+        case .roots: (light, dark) = (0.30, 0.26)
         }
         return Color(nsColor: NSColor(name: nil) {
             let isDark = Palette.isDark($0)
-            return PickaxeBackdrop.tint(for: self, dark: isDark, strength: isDark ? dark : light)
+            return PickaxeBackdrop.tint(for: self, dark: isDark, strength: isDark ? dark : light) ?? .clear
         })
     }
 

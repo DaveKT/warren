@@ -67,7 +67,8 @@ directly — no Gatekeeper workarounds needed.
   over the page, which dims beneath it, instead of leaving the page. Each
   tab keeps its own image as you switch tabs, and the rest of the window
   stays usable. Esc, Back (⌘[), ⌘W, the close button, or a click outside
-  the image closes it. The visit goes into History but not into the tab's
+  the image closes it. A download button saves the file as the server
+  sent it. The visit goes into History but not into the tab's
   back/forward list. Images opened any other way — address bar, bookmark,
   History, or ⌘-click / Open in New Tab — show full-tab; animated GIFs
   play in both

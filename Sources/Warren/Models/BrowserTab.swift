@@ -25,7 +25,8 @@ struct HistoryEntry {
 struct Lightbox: Identifiable {
     enum State {
         case loading
-        case loaded(NSImage)
+        /// The picture, and the file as the server sent it, for saving.
+        case loaded(NSImage, data: Data)
         case failed(String)
     }
 

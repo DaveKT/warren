@@ -74,8 +74,10 @@ struct HelpView: View {
                     Esc, Back (⌘[ or the ◀ button), ⌘W, the ✕ button, or a click \
                     outside the image. Large images shrink to fit the window; to \
                     see one at full size, open it in a new tab with ⌘-click, its \
-                    right-click menu, or the button beside ✕. Images opened from \
-                    the address bar, a bookmark, or History also fill the tab. \
+                    right-click menu, or the button beside ✕. The download \
+                    button saves the image file as the server sent it. Images \
+                    opened from the address bar, a bookmark, or History also \
+                    fill the tab. \
                     Animated GIFs play either way, and every image you open is \
                     recorded in History.
                     """)

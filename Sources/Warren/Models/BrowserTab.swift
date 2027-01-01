@@ -101,6 +101,13 @@ final class BrowserTab: ObservableObject, Identifiable {
         return history[historyIndex].address
     }
 
+    /// The tooltip for a tab whose title is cut off: the full title with the
+    /// page's address below it, or the address alone when that's the title.
+    var tooltip: String {
+        guard isOnPage, let url = currentAddress?.urlString, url != title else { return title }
+        return title + "\n" + url
+    }
+
     /// Back also closes an open image, even on the tab's first page. From
     /// the first page it goes to Home if the tab started there (but not
     /// when Go → Home is already showing Home over that page).

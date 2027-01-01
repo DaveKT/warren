@@ -123,7 +123,7 @@ enum Theme: String, CaseIterable, Identifiable {
         let light: CGFloat, dark: CGFloat
         switch self {
         case .monochrome: return Color(nsColor: Self.adaptive(light: 0xE6E6E6, dark: 0x3A3A3A))
-        case .moss: (light, dark) = (0.36, 0.16)
+        case .moss: (light, dark) = (0.36, 0.38)
         case .sunset: (light, dark) = (0.24, 0.30)
         case .roots: (light, dark) = (0.30, 0.26)
         }

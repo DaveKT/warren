@@ -32,7 +32,8 @@ enum PickaxeBackdrop {
         let base: NSColor
         switch theme {
         case .monochrome: return nil
-        case .moss: base = Theme.rgb(0xE9E275)
+        // The palette's yellow in light mode, its brown in dark.
+        case .moss: base = dark ? Palette.moss : Theme.rgb(0xE9E275)
         case .sunset: base = Theme.rgb(0x3E9CBF)
         case .roots: base = Theme.rgb(0x92B558)
         }

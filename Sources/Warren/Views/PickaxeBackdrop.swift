@@ -2,7 +2,8 @@ import AppKit
 
 /// The end-of-history backdrop: the Home page's ⛏️ in staggered rows,
 /// as black silhouettes on a pale tint of the theme's color, or white ones
-/// on a deep tint in dark mode. It shows under the page when a swipe has
+/// on a deep tint in dark mode. Monochrome has no tint: its pickaxes sit on
+/// the page's own background. It shows under the page when a swipe has
 /// nowhere further to go (issue #7).
 enum PickaxeBackdrop {
     /// Points between pickaxes, across and down; alternate rows shift by
@@ -16,25 +17,37 @@ enum PickaxeBackdrop {
     }
 
     /// Black pickaxes on a pale tint (light mode) or white ones on a deep
-    /// tint (dark mode) of the theme's color.
+    /// tint (dark mode) of the theme's color, or on the plain page background
+    /// in Monochrome.
     static func colors(for theme: Theme, dark: Bool) -> Colors {
         Colors(pickaxe: dark ? .white : .black,
-               background: tint(for: theme, dark: dark, strength: dark ? 0.14 : 0.18))
+               background: tint(for: theme, dark: dark, strength: dark ? 0.14 : 0.18)
+                   ?? pageBackground(dark: dark))
     }
 
     /// The theme's color mixed into white (light mode) or near-black (dark
-    /// mode); `strength` is the color's share, from 0 to 1. Monochrome uses
-    /// the app icon's red.
-    static func tint(for theme: Theme, dark: Bool, strength: CGFloat) -> NSColor {
+    /// mode); `strength` is the color's share, from 0 to 1. nil for
+    /// Monochrome, which has no color.
+    static func tint(for theme: Theme, dark: Bool, strength: CGFloat) -> NSColor? {
         let base: NSColor
         switch theme {
-        case .monochrome: base = Theme.rgb(0xBB525B)
+        case .monochrome: return nil
         case .moss: base = Theme.rgb(0xE9E275)
         case .sunset: base = Theme.rgb(0x3E9CBF)
         case .roots: base = Theme.rgb(0x92B558)
         }
         let ground = dark ? NSColor(srgbRed: 0.11, green: 0.11, blue: 0.11, alpha: 1) : .white
         return base.blended(withFraction: 1 - strength, of: ground) ?? base
+    }
+
+    /// The page's background in light or dark mode, as a fixed color: the
+    /// backdrop is drawn outside any view, so it can't follow the mode itself.
+    private static func pageBackground(dark: Bool) -> NSColor {
+        var color = NSColor.textBackgroundColor
+        NSAppearance(named: dark ? .darkAqua : .aqua)?.performAsCurrentDrawingAppearance {
+            color = NSColor(cgColor: NSColor.textBackgroundColor.cgColor) ?? color
+        }
+        return color
     }
 
     private struct Key: Hashable {

@@ -42,7 +42,8 @@ directly — no Gatekeeper workarounds needed.
   reorder them, ⌃⇥ / ⌃⇧⇥ cycle through tabs. ⌘Z (or ⇧⌘T) reopens a
   closed tab with its history intact — the last 20 per window, for the
   current session. Each window keeps its own tabs; ⌘-click a link to
-  open it in a new tab. Hovering a link shows its type and address at
+  open it in a new tab. Hovering a tab whose title is cut off shows the
+  full title and address; hovering a link shows its type and address at
   the bottom of the window
 - **Downloads** — binary files and documents open a save dialog with the
   file's own name, even when the server's menu line adds its date and
@@ -67,7 +68,8 @@ directly — no Gatekeeper workarounds needed.
   over the page, which dims beneath it, instead of leaving the page. Each
   tab keeps its own image as you switch tabs, and the rest of the window
   stays usable. Esc, Back (⌘[), ⌘W, the close button, or a click outside
-  the image closes it. The visit goes into History but not into the tab's
+  the image closes it. A download button saves the file as the server
+  sent it. The visit goes into History but not into the tab's
   back/forward list. Images opened any other way — address bar, bookmark,
   History, or ⌘-click / Open in New Tab — show full-tab; animated GIFs
   play in both

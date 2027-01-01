@@ -25,7 +25,8 @@ struct HistoryEntry {
 struct Lightbox: Identifiable {
     enum State {
         case loading
-        case loaded(NSImage)
+        /// The picture, and the file as the server sent it, for saving.
+        case loaded(NSImage, data: Data)
         case failed(String)
     }
 
@@ -98,6 +99,13 @@ final class BrowserTab: ObservableObject, Identifiable {
     var currentAddress: GopherAddress? {
         guard history.indices.contains(historyIndex) else { return nil }
         return history[historyIndex].address
+    }
+
+    /// The tooltip for a tab whose title is cut off: the full title with the
+    /// page's address below it, or the address alone when that's the title.
+    var tooltip: String {
+        guard isOnPage, let url = currentAddress?.urlString, url != title else { return title }
+        return title + "\n" + url
     }
 
     /// Back also closes an open image, even on the tab's first page. From

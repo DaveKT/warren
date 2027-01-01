@@ -512,7 +512,7 @@ final class BrowserStore: ObservableObject {
             do {
                 let data = try await GopherClient.fetch(address)
                 if let image = NSImage(data: data) {
-                    state = .loaded(image)
+                    state = .loaded(image, data: data)
                 } else {
                     state = .failed("The server sent something that isn't an image Warren can show.")
                 }
@@ -608,7 +608,12 @@ final class BrowserStore: ObservableObject {
             // superseded, but clearing history can have moved it.
             if tab.history.indices.contains(tab.historyIndex) {
                 tab.history[tab.historyIndex].content = content
-                if let pageTitle { tab.history[tab.historyIndex].title = pageTitle }
+                if let pageTitle {
+                    tab.history[tab.historyIndex].title = pageTitle
+                } else {
+                    // It failed: not the title of the page before.
+                    tab.title = tab.history[tab.historyIndex].title
+                }
             }
             if let pageTitle {
                 historyStore?.updateTitle(for: address, title: pageTitle)
@@ -698,15 +703,37 @@ final class BrowserStore: ObservableObject {
     /// Asks where to save an item, then fetches it. `title` is its menu
     /// text, if it came from a menu.
     func download(_ address: GopherAddress, title: String?) {
+        guard let url = askWhereToSave(address, title: title) else { return }
+        startDownload(address, to: url)
+    }
+
+    /// Asks where to save the tab's open image, then writes the file that's
+    /// already here, without fetching it again. The image stays open.
+    func saveImage(in tab: BrowserTab) {
+        guard let lightbox = tab.lightbox, case .loaded(_, let data) = lightbox.state,
+              let url = askWhereToSave(lightbox.address, title: lightbox.title) else { return }
+        Task { await save(data, to: url) }
+    }
+
+    func save(_ data: Data, to url: URL) async {
+        do {
+            try await GopherClient.save(data, to: url)
+            statusMessage = "Saved \(url.lastPathComponent)."
+        } catch {
+            statusMessage = "Couldn't save \(url.lastPathComponent): \(error.localizedDescription)"
+        }
+    }
+
+    /// The save dialog, suggesting the item's own file name. nil if the
+    /// user cancels.
+    private func askWhereToSave(_ address: GopherAddress, title: String?) -> URL? {
         let name = sanitizeFilename(address.fileName(title: title))
         let panel = NSSavePanel()
         panel.title = "Download from \(address.host)"
         panel.isExtensionHidden = false // show the whole file name
         panel.nameFieldStringValue = name
         panel.canCreateDirectories = true
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-
-        startDownload(address, to: url)
+        return panel.runModal() == .OK ? panel.url : nil
     }
 
     /// Fetches a file straight to disk, showing its progress in the status

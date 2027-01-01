@@ -43,7 +43,8 @@ struct HelpView: View {
                     lines as you like — and copy it with ⌘C. On menus, Copy \
                     rejoins paragraphs that the server sent as short lines; \
                     Copy as Shown (right-click) keeps every line break. Manage tabs \
-                    with ⌘T and ⌘W. Closed a tab by mistake? ⌘Z (or ⇧⌘T) brings \
+                    with ⌘T and ⌘W. If a tab's title is cut off, hover over \
+                    it to see the full title and address. Closed a tab by mistake? ⌘Z (or ⇧⌘T) brings \
                     it back with its history — up to the last 20 closed tabs in \
                     each window. Each window (⌘N) keeps its own set of tabs.
                     """)
@@ -74,8 +75,10 @@ struct HelpView: View {
                     Esc, Back (⌘[ or the ◀ button), ⌘W, the ✕ button, or a click \
                     outside the image. Large images shrink to fit the window; to \
                     see one at full size, open it in a new tab with ⌘-click, its \
-                    right-click menu, or the button beside ✕. Images opened from \
-                    the address bar, a bookmark, or History also fill the tab. \
+                    right-click menu, or the button beside ✕. The download \
+                    button saves the image file as the server sent it. Images \
+                    opened from the address bar, a bookmark, or History also \
+                    fill the tab. \
                     Animated GIFs play either way, and every image you open is \
                     recorded in History.
                     """)

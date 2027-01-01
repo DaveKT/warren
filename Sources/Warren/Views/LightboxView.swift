@@ -41,11 +41,16 @@ struct LightboxView: View {
         return words.isEmpty ? lightbox.address.displayString : words.joined(separator: " ")
     }
 
+    private var isLoaded: Bool {
+        if case .loaded = lightbox.state { return true }
+        return false
+    }
+
     private func card(fitting space: CGSize) -> some View {
         let imageSpace = CGSize(width: space.width - 2 * Self.imagePadding,
                                 height: space.height - Self.headerHeight - 2 * Self.imagePadding)
         var width = Self.minCardWidth
-        if case .loaded(let image) = lightbox.state {
+        if case .loaded(let image, _) = lightbox.state {
             width = max(width, Self.fit(image.size, in: imageSpace).width + 2 * Self.imagePadding)
         }
         return VStack(spacing: 0) {
@@ -79,6 +84,14 @@ struct LightboxView: View {
             }
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
+
+            Button {
+                store.saveImage(in: tab)
+            } label: {
+                Image(systemName: "square.and.arrow.down")
+            }
+            .help("Download Image…")
+            .disabled(!isLoaded)
 
             Button {
                 let address = lightbox.address
@@ -128,7 +141,7 @@ struct LightboxView: View {
             }
             .padding(24)
             .frame(width: Self.minCardWidth)
-        case .loaded(let image):
+        case .loaded(let image, _):
             let size = Self.fit(image.size, in: space)
             AnimatedImage(image: image)
                 .frame(width: size.width, height: size.height)

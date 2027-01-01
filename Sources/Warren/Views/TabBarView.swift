@@ -93,22 +93,30 @@ private struct TabButton: View {
     @ObservedObject var tab: BrowserTab
     let isSelected: Bool
     @State private var isHovering = false
+    @State private var isTitleCutOff = false
     @AppStorage(Theme.storageKey) private var theme = Theme.monochrome
 
     var body: some View {
         HStack(spacing: 6) {
-            if tab.isLoading {
-                ProgressView()
-                    .controlSize(.mini)
-            } else {
-                Image(systemName: "rectangle.on.rectangle")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
+            HStack(spacing: 6) {
+                if tab.isLoading {
+                    ProgressView()
+                        .controlSize(.mini)
+                } else {
+                    Image(systemName: "rectangle.on.rectangle")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                }
+                Text(tab.title)
+                    .font(.callout)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .background { TitleFitReader(title: tab.title, isCutOff: $isTitleCutOff) }
             }
-            Text(tab.title)
-                .font(.callout)
-                .lineLimit(1)
-                .truncationMode(.tail)
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+            // Not on the whole tab: the close button has its own.
+            .help(isTitleCutOff ? tab.tooltip : "")
             Button(action: { store.closeTab(tab) }) {
                 Image(systemName: "xmark")
                     .font(.system(size: 8, weight: .bold))
@@ -129,5 +137,32 @@ private struct TabButton: View {
         .contentShape(Rectangle())
         .onTapGesture { store.selectTab(tab) }
         .onHover { isHovering = $0 }
+    }
+}
+
+/// Works out whether a tab's title is cut off, by comparing the width it
+/// got with the width it needs. Goes behind the title and draws nothing.
+struct TitleFitReader: View {
+    let title: String
+    @Binding var isCutOff: Bool
+
+    var body: some View {
+        GeometryReader { given in
+            Text(title)
+                .font(.callout)
+                .lineLimit(1)
+                .fixedSize()
+                .hidden()
+                .background {
+                    GeometryReader { needed in
+                        // Half a point of slack for rounding.
+                        let cutOff = needed.size.width > given.size.width + 0.5
+                        Color.clear
+                            .onAppear { isCutOff = cutOff }
+                            .onChange(of: cutOff) { _, cutOff in isCutOff = cutOff }
+                    }
+                }
+        }
+        .accessibilityHidden(true)
     }
 }

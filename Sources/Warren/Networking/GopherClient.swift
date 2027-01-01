@@ -41,21 +41,34 @@ enum GopherClient {
     /// `progress` gets the bytes received so far, a few times a second.
     static func download(_ address: GopherAddress, to destination: URL,
                          progress: @escaping @Sendable (Int64) -> Void) async throws {
+        try await place(at: destination) { partial in
+            try Data().write(to: partial)
+            let writer = DownloadWriter(handle: try FileHandle(forWritingTo: partial), progress: progress)
+            do {
+                try await receive(address) { try writer.write($0) }
+                try writer.close()
+            } catch {
+                try? writer.close()
+                throw error
+            }
+        }
+    }
+
+    /// Saves a file that's already been fetched, the same way.
+    static func save(_ data: Data, to destination: URL) async throws {
+        try await place(at: destination) { try data.write(to: $0) }
+    }
+
+    /// Has `write` make the file in a temporary folder, then moves it to
+    /// `destination`. If that fails, nothing at the destination changes.
+    private static func place(at destination: URL, write: (URL) async throws -> Void) async throws {
         let files = FileManager.default
         // On the destination's volume, so the finished file can be moved.
         let folder = try files.url(for: .itemReplacementDirectory, in: .userDomainMask,
                                    appropriateFor: destination, create: true)
         defer { try? files.removeItem(at: folder) }
         let partial = folder.appendingPathComponent(destination.lastPathComponent)
-        try Data().write(to: partial)
-        let writer = DownloadWriter(handle: try FileHandle(forWritingTo: partial), progress: progress)
-        do {
-            try await receive(address) { try writer.write($0) }
-            try writer.close()
-        } catch {
-            try? writer.close()
-            throw error
-        }
+        try await write(partial)
         try Task.checkCancellation()
         if files.fileExists(atPath: destination.path) {
             // The new file's own metadata: its quarantine mark, and not the

@@ -1,5 +1,7 @@
 import Foundation
+import ImageIO
 import Network
+import UniformTypeIdentifiers
 @testable import Warren
 
 /// A Gopher server on this Mac for one test. What it does depends on the
@@ -7,9 +9,26 @@ import Network
 /// - `/hang`: never answers.
 /// - `/trickle`: sends 1 MB, then keeps the connection open.
 /// - `/big/<MB>`: sends that many copies of `chunk`.
+/// - `/image.gif`: an animated GIF.
 /// - anything else: a one-line text page naming the selector.
 final class TestServer: @unchecked Sendable {
     static let chunk = Data((0..<(1 << 20)).map { UInt8(truncatingIfNeeded: $0 &* 31 &+ $0 >> 8) })
+
+    /// Two frames, so saving only the first would show.
+    static let gif: Data = {
+        let data = NSMutableData()
+        let file = CGImageDestinationCreateWithData(data, UTType.gif.identifier as CFString, 2, nil)!
+        for gray in [0.2, 0.8] {
+            let context = CGContext(data: nil, width: 8, height: 8, bitsPerComponent: 8, bytesPerRow: 0,
+                                    space: CGColorSpaceCreateDeviceGray(),
+                                    bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+            context.setFillColor(gray: gray, alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+            CGImageDestinationAddImage(file, context.makeImage()!, nil)
+        }
+        CGImageDestinationFinalize(file)
+        return data as Data
+    }()
 
     private let listener: NWListener
     private let queue = DispatchQueue(label: "test.server")
@@ -56,7 +75,8 @@ final class TestServer: @unchecked Sendable {
             } else if selector.hasPrefix("/big/"), let count = Int(selector.dropFirst(5)) {
                 self.send(count, on: connection)
             } else {
-                connection.send(content: Data("This is \(selector)".utf8), contentContext: .finalMessage,
+                let page = selector == "/image.gif" ? Self.gif : Data("This is \(selector)".utf8)
+                connection.send(content: page, contentContext: .finalMessage,
                                 isComplete: true, completion: .contentProcessed { _ in connection.cancel() })
             }
         }
